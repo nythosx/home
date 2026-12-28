@@ -1,0 +1,4897 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>3D Bahay — 2F Ventilation + Weather Protection</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #9ec9e8; }
+  canvas { display: block; }
+
+  #panel {
+    position: fixed; top: 16px; left: 16px;
+    font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+    background: rgba(15, 25, 40, 0.80);
+    backdrop-filter: blur(10px);
+    color: #eef4ff;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.15);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    max-width: 400px;
+    user-select: none;
+  }
+  #panel h1 { font-size: 15px; letter-spacing: .3px; margin-bottom: 8px; }
+  #panel ul { list-style: none; font-size: 12.5px; line-height: 1.7; opacity: .92; }
+  #panel li span { color: #7fd4ff; font-weight: 600; }
+  .note { font-size: 11.5px; color: #ffd27f; margin-top: 8px; line-height: 1.55; }
+  .btns { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
+  button {
+    font-family: inherit; font-size: 12.5px; font-weight: 600;
+    padding: 8px 12px; border-radius: 9px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.10);
+    color: #eef4ff; transition: .18s;
+  }
+  button:hover { background: rgba(255,255,255,0.22); }
+  button.off { opacity: .45; }
+  .colorBtn {
+    font-size: 11px;
+    padding: 6px 4px;
+    font-weight: 500;
+    background: rgba(255,255,255,0.08);
+  }
+  .colorBtn:hover { background: rgba(255,255,255,0.20); }
+  .colorBtn.active {
+    background: rgba(127,212,255,0.32);
+    border-color: rgba(127,212,255,0.70);
+    color: #ffffff;
+    box-shadow: 0 0 8px rgba(127,212,255,0.35);
+  }
+  #hint {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    font-family: system-ui, sans-serif; font-size: 12px; color: #fff;
+    background: rgba(15,25,40,.6); padding: 7px 16px; border-radius: 20px;
+    pointer-events: none;
+  }
+  /* --- Minimal panel + collapse + mobile --- */
+  #panelHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  #panel h1 { font-size: 14px; letter-spacing: .3px; margin-bottom: 0; }
+  #collapseBtn {
+    width: 26px; height: 26px;
+    padding: 0; font-size: 16px; line-height: 1;
+    border-radius: 6px; cursor: pointer;
+    background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.20);
+    color: #eef4ff;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    font-family: inherit;
+  }
+  #collapseBtn:hover { background: rgba(255,255,255,0.22); }
+  #panel.collapsed > :not(#panelHeader) { display: none; }
+  #panel.collapsed { padding: 10px 12px; }
+  #panel.collapsed #panelHeader { margin-bottom: 0; }
+
+  @media (max-width: 600px) {
+    #panel {
+      top: 8px; left: 8px; right: 8px;
+      max-width: none;
+      padding: 10px 12px;
+      max-height: calc(100vh - 16px);
+      overflow-y: auto;
+    }
+    #panel h1 { font-size: 12.5px; }
+    #panel ul { font-size: 11px; line-height: 1.5; }
+    .btns { gap: 5px; margin-top: 8px; }
+    button { font-size: 11px; padding: 7px 10px; }
+    #colorSection { margin-top: 8px !important; padding-top: 8px !important; }
+    #colorSection > div:first-child { font-size: 10.5px !important; margin-bottom: 6px !important; }
+    .colorBtn { font-size: 10px; padding: 5px 3px; }
+    #hint { font-size: 10.5px; padding: 6px 12px; bottom: 8px; }
+  }
+  @media (max-width: 380px) {
+    #panel { padding: 8px 10px; }
+    button { font-size: 10.5px; padding: 6px 8px; }
+    .colorBtn { font-size: 9.5px; }
+  }
+
+  /* ===== ICON DOCK (real-estate style) - icon lang, walang pangalan ===== */
+  #panel { top: auto; left: 50%; right: auto; bottom: 16px; transform: translateX(-50%);
+           padding: 8px 10px; max-width: calc(100vw - 16px); border-radius: 999px;
+           display: flex; flex-direction: row; gap: 8px; align-items: center; }
+  #panel h1, #panel ul, #panel .note, #panelHeader { display: none; }
+  #moreMenu { display: none; position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%);
+              flex-direction: row; gap: 8px; padding: 8px 10px; border-radius: 999px;
+              background: rgba(15,25,40,0.88); border: 1px solid rgba(255,255,255,0.18); backdrop-filter: blur(10px); }
+  #moreMenu.open { display: flex; }
+  #moreMenu { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 24px); border-radius: 26px; }
+  #moreMenu button { width: 44px; height: 44px; padding: 0; border-radius: 50%; display: flex; align-items: center;
+                     justify-content: center; font-size: 0; touch-action: manipulation; }
+  #moreMenu button::before { content: attr(data-icon); font-size: 21px; line-height: 1; }
+  #moreMenu button[data-on="0"] { opacity: .55; }
+  #moreMenu button[data-on="1"] { background: rgba(127,212,255,0.30); border-color: rgba(127,212,255,0.75); box-shadow: 0 0 10px rgba(127,212,255,0.35); }
+  #hint { bottom: auto; top: 12px; }
+  #btnWalk { display: none !important; }
+  .btns #btnTour { display: none; }
+  body.wt .btns #btnTour { display: flex; }
+  .btns { margin: 0; gap: 8px; align-items: center; flex-direction: row; }
+  .btns button, #collapseBtn {
+    width: 44px; height: 44px; padding: 0; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0; line-height: 1; touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #collapseBtn { font-size: 20px; border-radius: 50%; width: 44px; height: 44px; }
+  .btns button::before { content: attr(data-icon); font-size: 21px; line-height: 1; }
+  .btns button.off { opacity: 1; }
+  .btns button[data-on="0"] { opacity: .55; }
+  .btns button[data-on="1"] {
+    background: rgba(127,212,255,0.30); border-color: rgba(127,212,255,0.75);
+    box-shadow: 0 0 10px rgba(127,212,255,0.35);
+  }
+  #colorSection {
+    display: none; position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%);
+    margin: 0 !important; padding: 10px !important;
+    background: rgba(15,25,40,0.88); border: 1px solid rgba(255,255,255,0.18) !important;
+    border-radius: 14px; backdrop-filter: blur(10px);
+  }
+  #colorSection.open { display: block; }
+  #colorSection > div:first-child { display: none; }
+  #colorBtns { grid-template-columns: repeat(6, 34px) !important; gap: 8px !important; }
+  .colorBtn { width: 34px; height: 34px; padding: 0 !important; border-radius: 50%; font-size: 0 !important; }
+  .colorBtn[data-scheme="cream"] { background: #e9dcc0; }
+  .colorBtn[data-scheme="white"] { background: #f4f4f0; }
+  .colorBtn[data-scheme="sage"]  { background: #9caf88; }
+  .colorBtn[data-scheme="sand"]  { background: #d2b48c; }
+  .colorBtn[data-scheme="slate"] { background: #5f6b7a; }
+  .colorBtn[data-scheme="terra"] { background: #c2674a; }
+  .colorBtn.active { outline: 2px solid #7fd4ff; outline-offset: 2px; box-shadow: none; }
+
+  /* Fullscreen (hiwalay sa dock) */
+  #btnFull { position: fixed; top: 12px; right: 12px; z-index: 7; width: 44px; height: 44px; padding: 0;
+             border-radius: 50%; font-size: 21px; line-height: 1; display: flex; align-items: center; justify-content: center;
+             background: rgba(15,25,40,.62); backdrop-filter: blur(8px); touch-action: manipulation;
+             -webkit-tap-highlight-color: transparent; }
+  #btnFull.hidden { display: none; }
+
+  /* D-pad: taas / baba / kaliwa / kanan */
+  #dpad { position: fixed; right: 18px; bottom: 18px; display: grid; z-index: 6;
+          grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); gap: 6px;
+          grid-template-areas: ". up ." "left down right"; }
+  #dpad button { width: 48px; height: 48px; padding: 0; border-radius: 50%; font-size: 17px; line-height: 1;
+                 background: rgba(15,25,40,.62); backdrop-filter: blur(8px); touch-action: none;
+                 -webkit-tap-highlight-color: transparent; }
+  #dpad button:active, #dpad button.held { background: rgba(127,212,255,.35); border-color: rgba(127,212,255,.75); }
+  #dpad [data-d="up"] { grid-area: up; } #dpad [data-d="left"] { grid-area: left; }
+  #dpad [data-d="down"] { grid-area: down; } #dpad [data-d="right"] { grid-area: right; }
+  @media (pointer: coarse), (max-width: 600px) { #hint { display: none; } }
+  @media (max-width: 600px) {
+    #panel { bottom: 10px; padding: 6px 8px; gap: 6px; }
+    .btns { flex-direction: row; gap: 6px; margin: 0; }
+    .btns button, #moreMenu button { width: 40px; height: 40px; }
+    .btns button::before, #moreMenu button::before { font-size: 19px; }
+    #moreMenu { gap: 6px; padding: 6px 8px; }
+    #colorBtns { grid-template-columns: repeat(6, 30px) !important; gap: 6px !important; }
+    .colorBtn { width: 30px; height: 30px; }
+    #dpad { bottom: 74px; right: 10px; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 44px); }
+    #dpad button { width: 44px; height: 44px; }
+  }
+
+</style>
+</head>
+<body>
+
+<div id="panel">
+  <div id="panelHeader">
+    <h1>🏠 Bahay · 3D</h1>
+    <button id="collapseBtn" aria-label="Toggle panel" title="Itago / Ipakita">−</button>
+  </div>
+  <ul>
+    <li>Haba: <span>40 ft</span> · Lapad: <span>25 → 23.5 ft</span></li>
+    <li>2F: <span>10 ft</span> · Parapet: <span>3 ft</span></li>
+  </ul>
+  <div class="btns">
+    <button id="btnRoof">Bubong: ON</button>
+    <button id="btnFront">Harap na Pader: ON</button>
+    <button id="btnFloor2">Second Floor: ON</button>
+    <button id="btnLabels" class="off">Labels: OFF</button>
+    <button id="btnDoors" class="off">Doors: OFF</button>
+    <button id="btnSpin">Iikot: OFF</button>
+    <button id="btnDayNight">Mode: DAY</button>
+    <button id="btnStrip">Strip Lights: ON</button>
+    <button id="btnWiring" class="off">Wiring Mode: OFF</button>
+    <button id="btnWalk">Walk Mode: OFF</button>
+    <button id="btnWalkthrough">Walkthrough: OFF</button>
+    <button id="btnTour">Auto Tour: OFF</button>
+    <button id="btnColor" title="Kulay ng labas">Kulay</button>
+  </div>
+
+  <div id="colorSection" style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
+    <div style="font-size:11.5px;color:#ffd27f;font-weight:600;margin-bottom:8px;letter-spacing:.3px;">🎨 Exterior Color</div>
+    <div id="colorBtns" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+      <button class="colorBtn active" data-scheme="cream">Cream</button>
+      <button class="colorBtn" data-scheme="white">Modern White</button>
+      <button class="colorBtn" data-scheme="sage">Sage</button>
+      <button class="colorBtn" data-scheme="sand">Warm Sand</button>
+      <button class="colorBtn" data-scheme="slate">Slate</button>
+      <button class="colorBtn" data-scheme="terra">Terracotta</button>
+    </div>
+  </div>
+</div>
+
+<button id="btnFull" aria-label="Fullscreen" title="Fullscreen + landscape">⛶</button>
+
+<div id="dpad">
+  <button data-d="up" aria-label="Pataas">▲</button>
+  <button data-d="left" aria-label="Kaliwa">◀</button>
+  <button data-d="down" aria-label="Pababa">▼</button>
+  <button data-d="right" aria-label="Kanan">▶</button>
+</div>
+
+<div id="hint">I-drag para iikot · Scroll para mag-zoom · Right-drag para ilipat</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* =========================================================
+   1 UNIT = 1 PIYE (FEET)
+   ========================================================= */
+const W = 25;
+const D = 40;
+const H = 20;
+const T  = 0.5;
+const TI = 0.4;
+
+const DIV_Z = (D / 2) - 15;
+const F2_Y  = 10;
+
+const CUT    = 3.5;
+const WALK_X = -W / 2 + CUT;
+
+const COL = 1.0;
+const COL_X = -W / 2 + COL / 2;
+const COL_Z =  D / 2 - COL / 2;
+
+const BR_X = W / 2 - 1.5;
+
+const INNER_RIGHT = W / 2 - T;
+const IWALL_X     = INNER_RIGHT - 5.0;
+const IWALL_CX    = IWALL_X - TI / 2;
+
+const CR_DEPTH = 5.5;
+const CR_Z     = -D / 2 + CR_DEPTH;
+
+const RIGHT_OUTER_AT_Z = (z) => {
+  const t = (z - DIV_Z) / (-D / 2 - DIV_Z);
+  return W / 2 - 1.5 * t;
+};
+const CR_OUTER_X = RIGHT_OUTER_AT_Z(CR_Z);
+const CR_INNER_X = CR_OUTER_X - T;
+const CR_W       = CR_INNER_X - IWALL_X;
+const CR_CX      = (IWALL_X + CR_INNER_X) / 2;
+
+const STAIR_X1 = 3.5;
+const STAIR_X2 = 6.5;
+const STAIR_Z_FRONT = 4.8;
+const STAIR_Z_BACK  = -6.5;  // extended for L-shape landing
+const STAIR_STEPS   = 15;
+
+/* Landing at top of 2F stairs: 2 step-lengths deep */
+const STAIR_LANDING_DEPTH = 2 * ((STAIR_Z_FRONT - STAIR_Z_BACK) / STAIR_STEPS);
+const STAIR_Z_STAIRS_BACK = STAIR_Z_BACK + STAIR_LANDING_DEPTH;
+
+const STAIR_HOLE = [
+  [STAIR_X1 - 0.1, STAIR_Z_FRONT],
+  [STAIR_X2 + 0.1, STAIR_Z_FRONT],
+  [STAIR_X2 + 0.1, STAIR_Z_BACK],
+  [STAIR_X1 - 0.1, STAIR_Z_BACK]
+];
+
+const STAIR2_X1 = 7.0;
+const STAIR2_X2 = 9.0;
+const STAIR2_Z_BACK  = -4.0;
+const STAIR2_Z_FRONT = 4.8;
+const STAIR2_STEPS   = 15;
+const ROOF_HOLE = [
+  [STAIR2_X1, 0.8],
+  [STAIR2_X2, 0.8],
+  [STAIR2_X2, 4.8],
+  [STAIR2_X1, 4.8]
+];
+
+const VEST_X1 = -6.75;
+const VEST_X2 = -2.75;
+const VEST_Z1 = -7.5;
+const VEST_Z2 = -5.0;
+const VEST_CX = (VEST_X1 + VEST_X2) / 2;
+const VEST_CZ = (VEST_Z1 + VEST_Z2) / 2;
+
+/* ---------------- RENDERER ---------------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+/* ---------------- SCENE ---------------- */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9ec9e8);
+scene.fog = new THREE.Fog(0x9ec9e8, 200, 520);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 2000);
+camera.position.set(62, 46, 70);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 8, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 28;
+controls.maxDistance = 240;
+controls.maxPolarAngle = Math.PI / 2 - 0.02;
+
+/* ---------------- ILaw ---------------- */
+scene.add(new THREE.HemisphereLight(0xffffff, 0x5d7a44, 1.0));
+
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.4);
+sun.position.set(65, 90, 45);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left   = -75;
+sun.shadow.camera.right  =  75;
+sun.shadow.camera.top    =  75;
+sun.shadow.camera.bottom = -75;
+sun.shadow.camera.near   = 1;
+sun.shadow.camera.far    = 280;
+sun.shadow.bias = -0.0006;
+scene.add(sun);
+scene.add(sun.target);
+
+const fill = new THREE.DirectionalLight(0xbcd8ff, 0.55);
+fill.position.set(-55, 35, -60);
+scene.add(fill);
+
+/* ---------------- MGA MATERIAL ---------------- */
+const matExt   = new THREE.MeshStandardMaterial({ color: 0xEDE4D2, roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide });
+const matInt   = new THREE.MeshStandardMaterial({ color: 0xF6F1E6, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide });
+const matFloor = new THREE.MeshStandardMaterial({ color: 0xB9885A, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide });
+const matRoof  = new THREE.MeshStandardMaterial({ color: 0x5E4436, roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide });
+const matGlass = new THREE.MeshStandardMaterial({
+  color: 0x9FD9F2, roughness: 0.08, metalness: 0.15,
+  transparent: true, opacity: 0.42
+});
+const matDoor  = new THREE.MeshStandardMaterial({ color: 0x6B4A2E, roughness: 0.8, metalness: 0.05 });
+const matWalk  = new THREE.MeshStandardMaterial({ color: 0xBDB6A8, roughness: 0.95, metalness: 0.0 });
+const matCol   = new THREE.MeshStandardMaterial({ color: 0xC9C1B2, roughness: 0.9,  metalness: 0.0 });
+const matCR    = new THREE.MeshStandardMaterial({ color: 0xDDE6EA, roughness: 0.9,  metalness: 0.0 });
+const matStair = new THREE.MeshStandardMaterial({ color: 0xBCA98A, roughness: 0.9,  metalness: 0.0 });
+
+/* --- GLASS + FRAMES --- */
+const matTintGlass = new THREE.MeshPhysicalMaterial({
+  color: 0xcfa86a, roughness: 0.06, metalness: 0.0,
+  clearcoat: 1.0, clearcoatRoughness: 0.04,
+  transparent: true, opacity: 0.45
+});
+
+const matFrostedGlass = new THREE.MeshStandardMaterial({
+  color: 0xe0d8c8, roughness: 0.95, metalness: 0.0,
+  transparent: true, opacity: 0.88, side: THREE.DoubleSide
+});
+
+const matFrame = new THREE.MeshStandardMaterial({
+  color: 0xa88450, roughness: 0.35, metalness: 0.80
+});
+const matAccent = new THREE.MeshStandardMaterial({
+  color: 0x8a6a3a, roughness: 0.42, metalness: 0.75
+});
+
+/* --- PARAPET --- */
+const matParapet = new THREE.MeshStandardMaterial({
+  color: 0xDCD2BE, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide
+});
+
+/* --- CANOPY (warm dark wood/bronze) --- */
+const matCanopy = new THREE.MeshStandardMaterial({
+  color: 0x6a5040, roughness: 0.55, metalness: 0.15
+});
+
+/* --- STEEL RAILING (square tube / angle bar) --- */
+const matSteel = new THREE.MeshStandardMaterial({
+  color: 0x25221e, roughness: 0.40, metalness: 0.85
+});
+const matSteelAccent = new THREE.MeshStandardMaterial({
+  color: 0x4a4238, roughness: 0.45, metalness: 0.80
+});
+
+/* ---------------- LUPA ---------------- */
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(240, 64),
+  new THREE.MeshStandardMaterial({ color: 0x7FA35A, roughness: 1 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.51;
+ground.receiveShadow = true;
+scene.add(ground);
+
+/* =========================================================
+   WINDOW STYLE BUILDERS
+   ========================================================= */
+function barLocal(parent, w, h, x, y, d = 0.12, z = 0.10, mat = matFrame) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+/* SLIDING — 2 panes, visible overlap */
+function buildSlidingWindowLocal(group, o) {
+  const { x, y, w, h } = o;
+  const cy = y + h / 2;
+  const FW = 0.18;
+
+  barLocal(group, FW, h, x - w/2 + FW/2, cy);
+  barLocal(group, FW, h, x + w/2 - FW/2, cy);
+  barLocal(group, w, FW, x, y + h - FW/2);
+  barLocal(group, w, FW, x, y + FW/2);
+
+  const pw = (w - FW*2 - 0.10) / 2;
+  const ph = h - FW*2 - 0.10;
+
+  // Left pane — recessed
+  const lcx = x - pw/2 - 0.05;
+  const lZ = -0.08;
+  barLocal(group, 0.08, ph, lcx - pw/2 + 0.04, cy, 0.08, lZ, matAccent);
+  barLocal(group, 0.08, ph, lcx + pw/2 - 0.04, cy, 0.08, lZ, matAccent);
+  barLocal(group, pw, 0.08, lcx, cy + ph/2 - 0.04, 0.08, lZ, matAccent);
+  barLocal(group, pw, 0.08, lcx, cy - ph/2 + 0.04, 0.08, lZ, matAccent);
+  const gL = new THREE.Mesh(
+    new THREE.BoxGeometry(pw - 0.15, ph - 0.15, 0.04),
+    matTintGlass
+  );
+  gL.position.set(lcx, cy, lZ - 0.02);
+  group.add(gL);
+
+  // Right pane — forward
+  const rcx = x + pw/2 + 0.05;
+  const rZ = 0.08;
+  barLocal(group, 0.08, ph, rcx - pw/2 + 0.04, cy, 0.08, rZ, matAccent);
+  barLocal(group, 0.08, ph, rcx + pw/2 - 0.04, cy, 0.08, rZ, matAccent);
+  barLocal(group, pw, 0.08, rcx, cy + ph/2 - 0.04, 0.08, rZ, matAccent);
+  barLocal(group, pw, 0.08, rcx, cy - ph/2 + 0.04, 0.08, rZ, matAccent);
+  const gR = new THREE.Mesh(
+    new THREE.BoxGeometry(pw - 0.15, ph - 0.15, 0.04),
+    matTintGlass
+  );
+  gR.position.set(rcx, cy, rZ + 0.02);
+  group.add(gR);
+
+  barLocal(group, 0.08, 0.35, rcx + pw/2 - 0.15, cy, 0.10, rZ + 0.06, matAccent);
+}
+
+/* FROSTED-CASEMENT — 20% frosted band, 80% casement top */
+function buildFrostedCasementWindowLocal(group, o) {
+  const { x, y, w, h } = o;
+  const FW = 0.20;
+  const bandRatio = 0.20;
+  const bandH = h * bandRatio;
+  const topH  = h * (1 - bandRatio);
+  const bandY = y;
+  const topY  = y + bandH;
+  const cy    = y + h / 2;
+
+  barLocal(group, FW, h, x - w/2 + FW/2, cy);
+  barLocal(group, FW, h, x + w/2 - FW/2, cy);
+  barLocal(group, w, FW, x, y + h - FW/2);
+  barLocal(group, w, FW, x, y + FW/2);
+
+  barLocal(group, w, 0.18, x, topY);
+
+  const bandGlass = new THREE.Mesh(
+    new THREE.BoxGeometry(w - FW*2 - 0.05, bandH - 0.10, 0.06),
+    matFrostedGlass
+  );
+  bandGlass.position.set(x, bandY + bandH/2, 0);
+  group.add(bandGlass);
+
+  const innerW = w - FW*2;
+  const pw = (innerW - 0.10) / 2;
+  const ph = topH - 0.30;
+  const sashCY = topY + topH/2;
+
+  const leftSashCX = x - pw/2 - 0.05;
+  const leftSashLeftEdge = leftSashCX - pw/2;
+
+  const leftSash = new THREE.Group();
+  leftSash.position.set(leftSashLeftEdge, sashCY, -0.05);
+  leftSash.rotation.y = 0.22;
+  group.add(leftSash);
+
+  barLocal(leftSash, 0.10, ph, 0.05, 0, 0.10, 0, matAccent);
+  barLocal(leftSash, 0.10, ph, pw - 0.05, 0, 0.10, 0, matAccent);
+  barLocal(leftSash, pw - 0.10, 0.10, pw/2,  ph/2 - 0.05, 0.10, 0, matAccent);
+  barLocal(leftSash, pw - 0.10, 0.10, pw/2, -ph/2 + 0.05, 0.10, 0, matAccent);
+
+  const gL = new THREE.Mesh(
+    new THREE.BoxGeometry(pw - 0.20, ph - 0.20, 0.05),
+    matTintGlass
+  );
+  gL.position.set(pw/2, 0, 0);
+  leftSash.add(gL);
+  barLocal(leftSash, 0.08, 0.40, pw - 0.10, 0, 0.10, 0.05, matAccent);
+
+  const rightSashCX = x + pw/2 + 0.05;
+  const rightSashRightEdge = rightSashCX + pw/2;
+
+  const rightSash = new THREE.Group();
+  rightSash.position.set(rightSashRightEdge, sashCY, -0.05);
+  rightSash.rotation.y = -0.22;
+  group.add(rightSash);
+
+  barLocal(rightSash, 0.10, ph, -0.05, 0, 0.10, 0, matAccent);
+  barLocal(rightSash, 0.10, ph, -pw + 0.05, 0, 0.10, 0, matAccent);
+  barLocal(rightSash, pw - 0.10, 0.10, -pw/2,  ph/2 - 0.05, 0.10, 0, matAccent);
+  barLocal(rightSash, pw - 0.10, 0.10, -pw/2, -ph/2 + 0.05, 0.10, 0, matAccent);
+
+  const gR = new THREE.Mesh(
+    new THREE.BoxGeometry(pw - 0.20, ph - 0.20, 0.05),
+    matTintGlass
+  );
+  gR.position.set(-pw/2, 0, 0);
+  rightSash.add(gR);
+  barLocal(rightSash, 0.08, 0.40, -pw + 0.10, 0, 0.10, 0.05, matAccent);
+
+  barLocal(group, 0.22, 0.22, leftSashCX - pw/2 + 0.35, topY + 0.5, 0.22, 0.28, matAccent);
+  barLocal(group, 0.22, 0.22, rightSashCX + pw/2 - 0.35, topY + 0.5, 0.22, 0.28, matAccent);
+}
+
+/* LOUVERED VENT — horizontal slats for kitchen ventilation */
+function buildLouveredVentLocal(group, o) {
+  const { x, y, w, h } = o;
+  const cy = y + h / 2;
+  const FW = 0.14;
+
+  // Outer frame
+  barLocal(group, FW, h, x - w/2 + FW/2, cy, 0.15, 0.05, matAccent);
+  barLocal(group, FW, h, x + w/2 - FW/2, cy, 0.15, 0.05, matAccent);
+  barLocal(group, w, FW, x, y + h - FW/2, 0.15, 0.05, matAccent);
+  barLocal(group, w, FW, x, y + FW/2, 0.15, 0.05, matAccent);
+
+  // Dark backdrop (interior darkness behind vent)
+  const back = new THREE.Mesh(
+    new THREE.PlaneGeometry(w - 0.15, h - 0.15),
+    new THREE.MeshBasicMaterial({ color: 0x0a0805, side: THREE.DoubleSide })
+  );
+  back.position.set(x, cy, -0.10);
+  group.add(back);
+
+  // Horizontal louver slats
+  const innerW = w - FW * 2 - 0.12;
+  const innerH = h - FW * 2 - 0.12;
+  const numSlats = 4;
+  for (let i = 0; i < numSlats; i++) {
+    const slatY = y + FW + 0.06 + (i + 0.5) * (innerH / numSlats);
+    const slat = new THREE.Mesh(
+      new THREE.BoxGeometry(innerW, 0.06, 0.24),
+      matAccent
+    );
+    slat.position.set(x, slatY, 0.08);
+    slat.rotation.x = 0.28;
+    slat.castShadow = true;
+    slat.receiveShadow = true;
+    group.add(slat);
+  }
+}
+
+/* =========================================================
+   HELPERS
+   ========================================================= */
+const DOOR_MESHES = [];   // lahat ng dahon ng pinto — para sa Doors ON/OFF
+function makeWall(width, height, thickness, openings = [], material = matExt) {
+  const group = new THREE.Group();
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-width / 2, 0);
+  shape.lineTo( width / 2, 0);
+  shape.lineTo( width / 2, height);
+  shape.lineTo(-width / 2, height);
+  shape.closePath();
+
+  openings.forEach(o => {
+    const x1 = o.x - o.w / 2, x2 = o.x + o.w / 2;
+    const y1 = o.y,           y2 = o.y + o.h;
+    const hole = new THREE.Path();
+    hole.moveTo(x1, y1);
+    hole.lineTo(x1, y2);
+    hole.lineTo(x2, y2);
+    hole.lineTo(x2, y1);
+    hole.closePath();
+    shape.holes.push(hole);
+  });
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness, bevelEnabled: false, curveSegments: 1
+  });
+  geo.translate(0, 0, -thickness / 2);
+
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+
+  openings.forEach(o => {
+    if (o.style === 'sliding') {
+      buildSlidingWindowLocal(group, o);
+    } else if (o.style === 'frosted-casement') {
+      buildFrostedCasementWindowLocal(group, o);
+    } else if (o.style === 'louvered-vent') {
+      buildLouveredVentLocal(group, o);
+    } else if (o.glass) {
+      const pane = new THREE.Mesh(
+        new THREE.BoxGeometry(o.w - 0.18, o.h - 0.18, 0.08),
+        matGlass
+      );
+      pane.position.set(o.x, o.y + o.h / 2, 0);
+      group.add(pane);
+    } else if (o.door) {
+      const slab = new THREE.Mesh(
+        new THREE.BoxGeometry(o.w - 0.12, o.h - 0.12, 0.10),
+        matDoor
+      );
+      slab.position.set(o.x, o.y + o.h / 2, 0);
+      slab.visible = false;                 // default: OFF (bukas ang daanan)
+      DOOR_MESHES.push(slab);
+      group.add(slab);
+    }
+  });
+
+  return group;
+}
+
+function makeAngledWall(ax, az, bx, bz, thickness, height, material) {
+  const dx = bx - ax, dz = bz - az;
+  const len = Math.hypot(dx, dz);
+  const nx = dz / len, nz = -dx / len;
+  const ox = nx * thickness, oz = nz * thickness;
+
+  const v = [
+    [ax, 0, az], [bx, 0, bz], [bx + ox, 0, bz + oz], [ax + ox, 0, az + oz],
+    [ax, height, az], [bx, height, bz], [bx + ox, height, bz + oz], [ax + ox, height, az + oz]
+  ];
+  const idx = [
+    0,1,2, 0,2,3,
+    4,6,5, 4,7,6,
+    0,4,5, 0,5,1,
+    3,2,6, 3,6,7,
+    0,3,7, 0,7,4,
+    1,5,6, 1,6,2
+  ];
+  const pos = [];
+  idx.forEach(i => pos.push(v[i][0], v[i][1], v[i][2]));
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function makePrism(planPts, yBottom, height, material, holes = []) {
+  const shape = new THREE.Shape();
+  planPts.forEach((p, i) => {
+    const sx = p[0], sy = -p[1];
+    if (i === 0) shape.moveTo(sx, sy);
+    else         shape.lineTo(sx, sy);
+  });
+  shape.closePath();
+
+  holes.forEach(holePts => {
+    const hole = new THREE.Path();
+    holePts.forEach((p, i) => {
+      const sx = p[0], sy = -p[1];
+      if (i === 0) hole.moveTo(sx, sy);
+      else         hole.lineTo(sx, sy);
+    });
+    hole.closePath();
+    shape.holes.push(hole);
+  });
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: height, bevelEnabled: false, curveSegments: 1
+  });
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, yBottom, 0);
+
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/* Canopy helper — axis 'x' for left/right walls, 'z' for front/back walls */
+function addCanopy(worldX, worldY, worldZ, width, depth = 1.5, thick = 0.3, axis = 'x') {
+  const geo = axis === 'x'
+    ? new THREE.BoxGeometry(depth, thick, width)
+    : new THREE.BoxGeometry(width, thick, depth);
+  const c = new THREE.Mesh(geo, matCanopy);
+  c.position.set(worldX, worldY, worldZ);
+  c.castShadow = true;
+  c.receiveShadow = true;
+  house.add(c);
+  return c;
+}
+
+/* =========================================================
+   PAGBUO NG BAHAY
+   ========================================================= */
+const house = new THREE.Group();
+scene.add(house);
+
+const PLAN = [
+  [-W / 2,  D / 2],
+  [ W / 2,  D / 2],
+  [ W / 2,  DIV_Z],
+  [ BR_X,  -D / 2],
+  [-W / 2, -D / 2]
+];
+
+house.add(makePrism(PLAN, -0.5, 0.5, matFloor));
+
+const walkSlab = new THREE.Mesh(
+  new THREE.BoxGeometry(CUT, 0.35, 15),
+  matWalk
+);
+walkSlab.position.set(-W / 2 + CUT / 2, 0.07, D / 2 - 7.5);
+walkSlab.receiveShadow = true;
+walkSlab.castShadow = true;
+house.add(walkSlab);
+
+/* =========================================================
+   HARAP NA PADER
+   ========================================================= */
+const frontGroup = new THREE.Group();
+const frontLowerW = W - CUT;
+const frontLowerX = -W / 2 + CUT + frontLowerW / 2;
+
+/* 1F Louvered — 10% smaller width */
+const W1F_W  = 8.13;
+const W1F_H  = 6.5;
+const W1F_Y0 = 1.5;
+const W1F_LX = -5.235;
+const W1F_WX = frontLowerX + W1F_LX;
+const W1F_WY = W1F_Y0 + W1F_H / 2;
+const W1F_FACE = D / 2;
+
+/* New matching-height window — 2× larger (40% of louvered width) */
+const NEW_WIN_W = W1F_W * 0.40;
+const NEW_WIN_H = W1F_H;
+const GAP_LN = 1.5;               // more gap from louvered window
+const NEW_WIN_X = W1F_LX + W1F_W / 2 + GAP_LN + NEW_WIN_W / 2;
+const NEW_WIN_Y0 = W1F_Y0;
+
+/* Three small strip windows — 50% smaller width */
+const SW_W = 1.1;
+const SW_H = 1.0;
+const SW_Y0 = 6.5;
+const GAP_NS = 0.5;
+const GAP_SS = 0.35;
+
+const SW1_X = NEW_WIN_X + NEW_WIN_W / 2 + GAP_NS + SW_W / 2;
+const SW2_X = SW1_X + SW_W + GAP_SS;
+const SW3_X = SW2_X + SW_W + GAP_SS;
+
+const frontLower = makeWall(frontLowerW, F2_Y, T, [
+  { x: W1F_LX, y: W1F_Y0, w: W1F_W, h: W1F_H },
+  { x: NEW_WIN_X, y: NEW_WIN_Y0, w: NEW_WIN_W, h: NEW_WIN_H, style: 'sliding' },
+  { x: SW1_X, y: SW_Y0, w: SW_W, h: SW_H, glass: true },
+  { x: SW2_X, y: SW_Y0, w: SW_W, h: SW_H, glass: true },
+  { x: SW3_X, y: SW_Y0, w: SW_W, h: SW_H, glass: true }
+], matExt);
+frontLower.position.set(frontLowerX, 0, D / 2 - T / 2);
+frontGroup.add(frontLower);
+
+/* --- Strip window frames (local to frontLower) --- */
+function addStripFrameLocal(wallGroup, cx, cy, w, h, z = 0.22) {
+  const FW = 0.10;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, FW, 0.10), matFrame);
+  top.position.set(cx, cy + h/2 + 0.05, z);
+  top.castShadow = true; top.receiveShadow = true;
+  wallGroup.add(top);
+  const bot = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, FW, 0.10), matFrame);
+  bot.position.set(cx, cy - h/2 - 0.05, z);
+  bot.castShadow = true; bot.receiveShadow = true;
+  wallGroup.add(bot);
+  const left = new THREE.Mesh(new THREE.BoxGeometry(FW, h + 0.20, 0.10), matFrame);
+  left.position.set(cx - w/2 - 0.05, cy, z);
+  left.castShadow = true; left.receiveShadow = true;
+  wallGroup.add(left);
+  const right = new THREE.Mesh(new THREE.BoxGeometry(FW, h + 0.20, 0.10), matFrame);
+  right.position.set(cx + w/2 + 0.05, cy, z);
+  right.castShadow = true; right.receiveShadow = true;
+  wallGroup.add(right);
+  const mull = new THREE.Mesh(new THREE.BoxGeometry(0.08, h - 0.05, 0.10), matAccent);
+  mull.position.set(cx, cy, z + 0.02);
+  mull.castShadow = true; mull.receiveShadow = true;
+  wallGroup.add(mull);
+}
+
+addStripFrameLocal(frontLower, SW1_X, SW_Y0 + SW_H / 2, SW_W, SW_H);
+addStripFrameLocal(frontLower, SW2_X, SW_Y0 + SW_H / 2, SW_W, SW_H);
+addStripFrameLocal(frontLower, SW3_X, SW_Y0 + SW_H / 2, SW_W, SW_H);
+
+/* --- Louvered 1F visual build (uses updated W1F_W) --- */
+const win1F = new THREE.Mesh(
+  new THREE.BoxGeometry(W1F_W - 0.04, W1F_H - 0.04, 0.08),
+  matTintGlass
+);
+win1F.position.set(W1F_WX, W1F_WY, W1F_FACE - 0.10);
+frontGroup.add(win1F);
+
+const f1Z = W1F_FACE + 0.10;
+const bar1F = (w, h, x, y, d = 0.28, z = f1Z) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matFrame);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  frontGroup.add(m);
+  return m;
+};
+
+const FB1 = 0.18;
+const MB1 = 0.09;
+
+bar1F(FB1, W1F_H, W1F_WX - W1F_W / 2 + FB1 / 2, W1F_WY);
+bar1F(FB1, W1F_H, W1F_WX + W1F_W / 2 - FB1 / 2, W1F_WY);
+bar1F(W1F_W, FB1, W1F_WX, W1F_WY + W1F_H / 2 - FB1 / 2);
+bar1F(W1F_W, FB1, W1F_WX, W1F_WY - W1F_H / 2 + FB1 / 2);
+
+const NUM_SLATS = 8;
+const innerW1F = W1F_W - FB1 * 2 - 0.20;
+for (let i = 0; i < NUM_SLATS; i++) {
+  const t = i / (NUM_SLATS - 1);
+  const sx = W1F_WX - innerW1F / 2 + t * innerW1F;
+  bar1F(MB1, W1F_H - FB1 * 2 - 0.10, sx, W1F_WY, 0.34, W1F_FACE + 0.18);
+}
+bar1F(W1F_W + 0.50, 0.16, W1F_WX, W1F_WY - W1F_H / 2 - 0.03, 0.55, W1F_FACE + 0.20);
+bar1F(W1F_W + 0.40, 0.14, W1F_WX, W1F_WY + W1F_H / 2 + 0.03, 0.45, W1F_FACE + 0.15);
+
+/* 2F Grid Modern */
+const WIN_W    = 19.0;
+const WIN_H    = 7.5;
+const WIN_Y0   = 1.0;
+const WIN_CX   = 0;
+const WIN_WY   = F2_Y + WIN_Y0 + WIN_H / 2;
+const WIN_FACE = D / 2;
+
+const frontUpper = makeWall(W, H - F2_Y, T, [
+  { x: WIN_CX, y: WIN_Y0, w: WIN_W, h: WIN_H }
+], matExt);
+frontUpper.position.set(0, F2_Y, D / 2 - T / 2);
+frontGroup.add(frontUpper);
+
+const winGlass = new THREE.Mesh(
+  new THREE.BoxGeometry(WIN_W - 0.04, WIN_H - 0.04, 0.10),
+  matTintGlass
+);
+winGlass.position.set(WIN_CX, WIN_WY, WIN_FACE - 0.15);
+frontGroup.add(winGlass);
+
+const frameZ = WIN_FACE - 0.02;
+const bar = (w, h, x, y, d = 0.30, z = frameZ) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matFrame);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  frontGroup.add(m);
+  return m;
+};
+
+const FB = 0.22;
+const MB = 0.14;
+
+bar(FB, WIN_H, WIN_CX - WIN_W / 2 + FB / 2, WIN_WY);
+bar(FB, WIN_H, WIN_CX + WIN_W / 2 - FB / 2, WIN_WY);
+bar(WIN_W, FB, WIN_CX, WIN_WY + WIN_H / 2 - FB / 2);
+bar(WIN_W, FB, WIN_CX, WIN_WY - WIN_H / 2 + FB / 2);
+
+const innerH = WIN_H - FB * 2;
+[-WIN_W / 6, WIN_W / 6].forEach(mx => {
+  bar(MB, innerH, WIN_CX + mx, WIN_WY);
+});
+
+bar(WIN_W - FB * 2, MB, WIN_CX, WIN_WY + 1.55);
+
+bar(WIN_W + 0.4, 0.16, WIN_CX, WIN_WY - WIN_H / 2 - 0.02, 0.55, WIN_FACE + 0.12);
+bar(WIN_W + 0.4, 0.14, WIN_CX, WIN_WY + WIN_H / 2 + 0.02, 0.45, WIN_FACE + 0.08);
+
+house.add(frontGroup);
+
+/* --- LIKOD NA PADER — SLIDING + CR WINDOWS --- */
+const BACK_W  = BR_X + W / 2;
+const BACK_CX = (BR_X - W / 2) / 2;
+const bLocal  = (wx) => wx - BACK_CX;
+
+const backOpenings = [
+  { x: bLocal(-8),  y: 4.00, w: 4.5, h: 4.0, style: 'sliding' },
+  { x: bLocal(-8),  y: 13.0, w: 4.0, h: 4.0, style: 'sliding' },
+  { x: bLocal( 2),  y: 0.02, w: 3.5, h: 7.0, door: true },
+  { x: bLocal( 2),  y: 13.0, w: 3.5, h: 4.0, style: 'sliding' },
+  { x: bLocal(CR_CX), y: 5.5,  w: 1.5, h: 1.2, style: 'sliding' },
+  { x: bLocal(CR_CX), y: 15.0, w: 1.5, h: 1.2, style: 'sliding' }
+];
+const backWall = makeWall(BACK_W, H, T, backOpenings, matExt);
+backWall.position.set(BACK_CX, 0, -D / 2 + T / 2);
+house.add(backWall);
+
+/* =========================================================
+   BACK GLASS EXTENSION — FULL HEIGHT (supports rooftop)
+   ========================================================= */
+const EXT_DEPTH = 4;
+const EXT_COL = 0.8;
+const EXT_Z_FRONT = -D / 2;
+const EXT_Z_BACK  = -D / 2 - EXT_DEPTH;
+const EXT_LEFT_X  = -W / 2;
+const EXT_RIGHT_X = BR_X;
+const EXT_CX      = (EXT_LEFT_X + EXT_RIGHT_X) / 2;
+const EXT_H       = H;                    // full height — connects to rooftop beam
+const extColZ     = EXT_Z_BACK + EXT_COL / 2;
+const extMidZ     = (EXT_Z_FRONT + EXT_Z_BACK) / 2;
+
+const extGroup = new THREE.Group();
+house.add(extGroup);
+
+/* floor slab */
+const extFloor = new THREE.Mesh(
+  new THREE.BoxGeometry(EXT_RIGHT_X - EXT_LEFT_X, 0.5, EXT_DEPTH),
+  matFloor
+);
+extFloor.position.set(EXT_CX, -0.25, extMidZ);
+extFloor.castShadow = true;
+extFloor.receiveShadow = true;
+extGroup.add(extFloor);
+
+/* three columns at the back — full height to rooftop */
+const extColXs = [
+  EXT_LEFT_X + EXT_COL / 2,
+  EXT_CX,
+  EXT_RIGHT_X - EXT_COL / 2
+];
+extColXs.forEach(px => {
+  const col = new THREE.Mesh(
+    new THREE.BoxGeometry(EXT_COL, EXT_H, EXT_COL),
+    matCol
+  );
+  col.position.set(px, EXT_H / 2, extColZ);
+  col.castShadow = true;
+  col.receiveShadow = true;
+  extGroup.add(col);
+});
+
+/* header beams — top of columns, connect to main roof */
+const headerY = EXT_H - 0.18;
+const extHeaderBack = new THREE.Mesh(
+  new THREE.BoxGeometry(EXT_RIGHT_X - EXT_LEFT_X, 0.36, EXT_COL),
+  matCol
+);
+extHeaderBack.position.set(EXT_CX, headerY, extColZ);
+extHeaderBack.castShadow = true;
+extHeaderBack.receiveShadow = true;
+extGroup.add(extHeaderBack);
+
+[EXT_LEFT_X + EXT_COL / 2, EXT_RIGHT_X - EXT_COL / 2].forEach(px => {
+  const sideBeam = new THREE.Mesh(
+    new THREE.BoxGeometry(EXT_COL, 0.36, EXT_DEPTH),
+    matCol
+  );
+  sideBeam.position.set(px, headerY, extMidZ);
+  sideBeam.castShadow = true;
+  sideBeam.receiveShadow = true;
+  extGroup.add(sideBeam);
+});
+
+/* center connector beam to the house */
+const centerBeam = new THREE.Mesh(
+  new THREE.BoxGeometry(EXT_COL, 0.36, EXT_DEPTH),
+  matCol
+);
+centerBeam.position.set(EXT_CX, headerY, extMidZ);
+centerBeam.castShadow = true;
+centerBeam.receiveShadow = true;
+extGroup.add(centerBeam);
+
+/* roof slab over extension — same level as main roof, 0.5 ft overlap */
+const extRoof = new THREE.Mesh(
+  new THREE.BoxGeometry(EXT_RIGHT_X - EXT_LEFT_X, 0.6, EXT_DEPTH + 0.5),
+  matRoof
+);
+extRoof.position.set(EXT_CX, H + 0.3, extMidZ + 0.25);
+extRoof.castShadow = true;
+extRoof.receiveShadow = true;
+extGroup.add(extRoof);
+
+/* glass walls */
+const glassY0 = 0.5;
+const glassY1 = EXT_H - 0.5;
+const gT = 0.08;
+
+function addExtGlassX(x1, x2, z, mat = matGlass, y0 = glassY0, y1 = glassY1) {
+  const w = x2 - x1;
+  const h = y1 - y0;
+  const cy = (y0 + y1) / 2;
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(w, h, gT), mat);
+  glass.position.set((x1 + x2) / 2, cy, z);
+  glass.castShadow = true;
+  glass.receiveShadow = true;
+  extGroup.add(glass);
+
+  const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.12, 0.16), matFrame);
+  top.position.set((x1 + x2) / 2, y1 + 0.06, z);
+  top.castShadow = true;
+  extGroup.add(top);
+
+  const bot = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.12, 0.16), matFrame);
+  bot.position.set((x1 + x2) / 2, y0 - 0.06, z);
+  bot.castShadow = true;
+  extGroup.add(bot);
+
+  const mull = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.14), matAccent);
+  mull.position.set((x1 + x2) / 2, cy, z + 0.02);
+  mull.castShadow = true;
+  extGroup.add(mull);
+
+  if (h > 8) {
+    const hMull = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.14), matAccent);
+    hMull.position.set((x1 + x2) / 2, F2_Y, z + 0.02);
+    hMull.castShadow = true;
+    extGroup.add(hMull);
+  }
+}
+
+function addExtGlassZ(z1, z2, x, mat = matGlass, y0 = glassY0, y1 = glassY1) {
+  const d = z2 - z1;
+  const h = y1 - y0;
+  const cy = (y0 + y1) / 2;
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(gT, h, d), mat);
+  glass.position.set(x, cy, (z1 + z2) / 2);
+  glass.castShadow = true;
+  glass.receiveShadow = true;
+  extGroup.add(glass);
+
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, d + 0.16), matFrame);
+  top.position.set(x, y1 + 0.06, (z1 + z2) / 2);
+  top.castShadow = true;
+  extGroup.add(top);
+
+  const bot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, d + 0.16), matFrame);
+  bot.position.set(x, y0 - 0.06, (z1 + z2) / 2);
+  bot.castShadow = true;
+  extGroup.add(bot);
+
+  const mull = new THREE.Mesh(new THREE.BoxGeometry(0.14, h, 0.08), matAccent);
+  mull.position.set(x + 0.02, cy, (z1 + z2) / 2);
+  mull.castShadow = true;
+  extGroup.add(mull);
+
+  if (h > 8) {
+    const hMull = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, d), matAccent);
+    hMull.position.set(x + 0.02, F2_Y, (z1 + z2) / 2);
+    hMull.castShadow = true;
+    extGroup.add(hMull);
+  }
+}
+
+/* back glass — left panel solid, right panel has exit door */
+const panelL1 = EXT_LEFT_X + EXT_COL;
+const panelR1 = EXT_CX - EXT_COL / 2;
+const panelL2 = EXT_CX + EXT_COL / 2;
+const panelR2 = EXT_RIGHT_X - EXT_COL;
+
+addExtGlassX(panelL1, panelR1, extColZ);
+
+/* door geometry */
+const DOOR_W  = 3.0;
+const DOOR_H  = 7.0;
+const DOOR_CX = (panelL2 + panelR2) / 2;
+
+/* glass segments around door */
+addExtGlassX(panelL2, DOOR_CX - DOOR_W / 2, extColZ);
+addExtGlassX(DOOR_CX + DOOR_W / 2, panelR2, extColZ);
+addExtGlassX(DOOR_CX - DOOR_W / 2, DOOR_CX + DOOR_W / 2, extColZ, matGlass, DOOR_H, glassY1);
+
+/* door frame + glass leaf */
+(function buildExtDoor() {
+  const FT = 0.16;
+  const FD = 0.24;
+  const x = DOOR_CX;
+  const z = extColZ;
+
+  // jambs
+  const jL = new THREE.Mesh(new THREE.BoxGeometry(FT, DOOR_H, FD), matFrame);
+  jL.position.set(x - DOOR_W/2 + FT/2, DOOR_H/2, z);
+  jL.castShadow = true; jL.receiveShadow = true;
+  extGroup.add(jL);
+
+  const jR = new THREE.Mesh(new THREE.BoxGeometry(FT, DOOR_H, FD), matFrame);
+  jR.position.set(x + DOOR_W/2 - FT/2, DOOR_H/2, z);
+  jR.castShadow = true; jR.receiveShadow = true;
+  extGroup.add(jR);
+
+  // header
+  const jT = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W, FT, FD), matFrame);
+  jT.position.set(x, DOOR_H - FT/2, z);
+  jT.castShadow = true; jT.receiveShadow = true;
+  extGroup.add(jT);
+
+  // threshold
+  const jB = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W, FT, FD + 0.12), matFrame);
+  jB.position.set(x, FT/2, z);
+  jB.castShadow = true; jB.receiveShadow = true;
+  extGroup.add(jB);
+
+  // glass leaf
+  const leafW = DOOR_W - FT*2 - 0.06;
+  const leafH = DOOR_H - FT*2 - 0.06;
+  const leaf = new THREE.Mesh(
+    new THREE.BoxGeometry(leafW, leafH, 0.06),
+    matTintGlass
+  );
+  leaf.position.set(x, DOOR_H/2, z);
+  leaf.castShadow = true;
+  leaf.visible = false;
+  DOOR_MESHES.push(leaf);
+  extGroup.add(leaf);
+
+  // leaf vertical center bar
+  const leafBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, leafH, 0.10), matAccent);
+  leafBar.position.set(x, DOOR_H/2, z + 0.02);
+  leafBar.castShadow = true;
+  extGroup.add(leafBar);
+
+  // handle
+  const hx = x + DOOR_W/2 - 0.42;
+  const hz = z + 0.16;
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.8, 0.12), matSteelAccent);
+  handle.position.set(hx, DOOR_H/2 - 0.2, hz);
+  handle.castShadow = true;
+  extGroup.add(handle);
+
+  [0.35, -0.55].forEach(dy => {
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.18), matSteelAccent);
+    br.position.set(hx, DOOR_H/2 - 0.2 + dy, z + 0.10);
+    br.castShadow = true;
+    extGroup.add(br);
+  });
+})();
+
+/* side glass panels */
+addExtGlassZ(EXT_Z_BACK + EXT_COL, EXT_Z_FRONT, EXT_LEFT_X + EXT_COL / 2);
+addExtGlassZ(EXT_Z_BACK + EXT_COL, EXT_Z_FRONT, EXT_RIGHT_X - EXT_COL / 2);
+
+/* --- LEFT WALL — 1F SLIDING --- */
+const leftLowerBack = makeWall(
+  25, F2_Y, T,
+  [
+    { x: -5.5, y: 4.0, w: 6.0, h: 4.5, style: 'sliding' },
+    { x:  5.5, y: 4.0, w: 6.0, h: 4.5, style: 'sliding' }
+  ],
+  matExt
+);
+leftLowerBack.rotation.y = Math.PI / 2;
+leftLowerBack.position.set(-W / 2 + T / 2, 0, -7.5);
+house.add(leftLowerBack);
+
+/* --- 1F LEFT WALL ALONG PATHWAY — WIDENED SLIDING WINDOW --- */
+const PATH_WIN_W = 9.0;
+const PATH_WIN_H = 4.0;
+const PATH_WIN_X = -2.5;
+const PATH_WIN_Y = 4.0;
+
+const leftLowerFront = makeWall(15, F2_Y, T, [
+  { x: PATH_WIN_X, y: PATH_WIN_Y, w: PATH_WIN_W, h: PATH_WIN_H, style: 'sliding' }
+], matExt);
+leftLowerFront.rotation.y = Math.PI / 2;
+leftLowerFront.position.set(WALK_X + T / 2, 0, 12.5);
+house.add(leftLowerFront);
+
+/* --- LEFT WALL — 2F --- */
+const leftUpper = makeWall(
+  D, H - F2_Y, T,
+  [
+    { x:  2,     y: 2.5, w: 9.0, h: 6.5, style: 'frosted-casement' },
+    { x:  13,    y: 4.0, w: 6.0, h: 4.5, style: 'sliding' },
+    { x: -12.5,  y: 3.5, w: 7.0, h: 4.5, style: 'sliding' }
+  ],
+  matExt
+);
+leftUpper.rotation.y = Math.PI / 2;
+leftUpper.position.set(-W / 2 + T / 2, F2_Y, 0);
+house.add(leftUpper);
+
+addCanopy(-13.25, 18.15, 12.5, 8, 1.5, 0.3, 'x');
+
+/* --- RIGHT WALL — kitchen window + vent on 2F + strip window on 1F --- */
+const STRIP_W = 2.6;   // pahalang (naka-higa)
+const STRIP_H = 1.1;
+const STRIP_LX = 0.6;   // world z = 13.1 → gitna ng lababo at kalan
+const STRIP_Y  = 4.6;   // nasa itaas ng counter, sa ilalim ng upper cabinets   // ibinaba — nasa pagitan ng counter at ng kahoy na upper cabinets
+
+const rightFront = makeWall(15, H, T, [
+  { x: -2.5, y: 13,   w: 6.0, h: 4.0, style: 'sliding' },
+  { x: -5.0, y: 6.0,  w: 1.5, h: 1.2, style: 'frosted-casement' },   // bintana ng CR 1F (z ≈ 7.5)
+  { x:  3.5, y: 17,   w: 2.5, h: 1.2, style: 'louvered-vent' },
+  { x: STRIP_LX, y: STRIP_Y, w: STRIP_W, h: STRIP_H, glass: true }
+], matExt);
+rightFront.rotation.y = -Math.PI / 2;
+rightFront.position.set(W / 2 - T / 2, 0, 12.5);
+house.add(rightFront);
+
+/* Frame for the 1F strip window (world coords) */
+const stripWorldZ = 12.5 + STRIP_LX;
+const stripY0 = STRIP_Y;
+const stripY1 = STRIP_Y + STRIP_H;
+const stripZ0 = stripWorldZ - STRIP_W / 2;
+const stripZ1 = stripWorldZ + STRIP_W / 2;
+const stripFaceX = W / 2 + 0.04;
+
+const stripBar = (d, h, w, x, y, z, mat = matFrame) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(d, h, w), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  house.add(m);
+  return m;
+};
+
+stripBar(0.12, 0.10, STRIP_W + 0.12, stripFaceX, stripY1 + 0.05, stripWorldZ);
+stripBar(0.12, 0.10, STRIP_W + 0.12, stripFaceX, stripY0 - 0.05, stripWorldZ);
+stripBar(0.12, STRIP_H + 0.20, 0.10, stripFaceX, (stripY0 + stripY1) / 2, stripZ0 - 0.05);
+stripBar(0.12, STRIP_H + 0.20, 0.10, stripFaceX, (stripY0 + stripY1) / 2, stripZ1 + 0.05);
+stripBar(0.10, STRIP_H - 0.10, 0.07, stripFaceX + 0.02, (stripY0 + stripY1) / 2, stripWorldZ - STRIP_W / 6, matAccent);
+stripBar(0.10, STRIP_H - 0.10, 0.07, stripFaceX + 0.02, (stripY0 + stripY1) / 2, stripWorldZ + STRIP_W / 6, matAccent);
+
+addCanopy(13.25, 17.15, 10, 7, 1.5, 0.3, 'x');
+addCanopy(13.25, 18.35, 16, 3.5, 1.2, 0.28, 'x');
+
+addCanopy(-8,  17.15, -20.75, 5.0, 1.5, 0.3, 'z');
+addCanopy( 2,  17.15, -20.75, 4.5, 1.5, 0.3, 'z');
+addCanopy(-13.25, 19.15, -2,  10.0, 1.5, 0.3, 'x');
+addCanopy(-13.25, 18.65, -13,  7.0, 1.5, 0.3, 'x');
+
+/* --- RIGHT WALL back-1F angled --- */
+const rightBack1F = makeAngledWall(
+  W / 2, DIV_Z,
+  BR_X, -D / 2,
+  T, F2_Y, matExt
+);
+house.add(rightBack1F);
+
+const crRightWall2F = makeAngledWall(
+  CR_OUTER_X, CR_Z,
+  BR_X, -D / 2,
+  T, F2_Y, matExt
+);
+crRightWall2F.position.y = F2_Y;
+house.add(crRightWall2F);
+
+/* --- DIVIDER --- */
+const dividerOpenings = [
+  { x: 10.4,  y: 10.02, w: 2.2, h: 7.0, door: true },   // 2F: pinto papuntang unahan, sa tabi ng hagdan papuntang rooftop (dulo ng pasilyo)
+  { x: -10.6, y: 0.02, w: 3.0, h: 7.0, door: true },
+  { x: -3.485, y: 0.02, w: 3.0, h: 7.0, door: true }
+];
+const divider = makeWall(W - (T * 2) + 0.4, H, TI, dividerOpenings, matInt);
+divider.position.set(0, 0, DIV_Z);
+house.add(divider);
+
+/* --- IWALL --- */
+const iwall1F = makeWall(25, F2_Y, TI, [
+  { x: -2.5, y: 0.02, w: 3.0, h: 7.0, door: true }
+], matInt);
+iwall1F.rotation.y = Math.PI / 2;
+iwall1F.position.set(IWALL_CX, 0, -7.5);
+house.add(iwall1F);
+
+const iwall2F = makeWall(25, F2_Y, TI, [
+  { x: -2.5, y: 0.02, w: 3.0, h: 7.0, door: true }
+], matInt);
+iwall2F.rotation.y = Math.PI / 2;
+iwall2F.position.set(IWALL_CX, F2_Y, -7.5);
+house.add(iwall2F);
+
+/* --- SILID 1F --- */
+const silid1F = new THREE.Group();
+
+const s1FrontW  = 9.75;
+const s1FrontCX = -7.625;
+const s1FrontWall = makeWall(s1FrontW, F2_Y, TI, [], matInt);
+s1FrontWall.position.set(s1FrontCX, 0, -7.5);
+silid1F.add(s1FrontWall);
+
+const s1SideWall = makeWall(12.5, F2_Y, TI, [], matInt);
+s1SideWall.rotation.y = Math.PI / 2;
+s1SideWall.position.set(-2.75, 0, -13.75);
+silid1F.add(s1SideWall);
+
+house.add(silid1F);
+
+/* --- 2F PARTITION WALLS --- */
+const hPartOpenings = [
+  { x: -2.0, y: 0.02, w: 3.0, h: 7.0, door: true },
+  { x:  2.25, y: 0.02, w: 3.0, h: 7.0, door: true },
+  { x:  5.25, y: 0.02, w: 2.5, h: 7.0, door: true }    // bagong pinto sa tabi ng railing ng hagdan (world x 2.5)
+];
+const hPart = makeWall(19.5, 10, TI, hPartOpenings, matInt);
+hPart.position.set(-2.75, F2_Y, -7.5);
+house.add(hPart);
+
+const vPart1 = makeWall(10.0, 10, TI, [], matInt);
+vPart1.rotation.y = Math.PI / 2;
+vPart1.position.set(-2.75, F2_Y, 0.0);
+house.add(vPart1);
+
+const vPart2 = makeWall(12.5, 10, TI, [], matInt);
+vPart2.rotation.y = Math.PI / 2;
+vPart2.position.set(-2.75, F2_Y, -13.75);
+house.add(vPart2);
+
+/* --- VESTIBULE --- */
+const vestibuleGroup = new THREE.Group();
+
+const vestLeft = makeWall(2.5, F2_Y, TI, [], matInt);
+vestLeft.rotation.y = Math.PI / 2;
+vestLeft.position.set(VEST_X1, F2_Y, VEST_CZ);
+vestibuleGroup.add(vestLeft);
+
+const vestFront = makeWall(4.0, F2_Y, TI, [
+  { x: 0, y: 0.02, w: 3.0, h: 7.0, door: true }
+], matInt);
+vestFront.position.set(VEST_CX, F2_Y, VEST_Z2);
+vestibuleGroup.add(vestFront);
+
+house.add(vestibuleGroup);
+
+/* --- CR WALL — WIDER DOOR (2.5 ft, centered) --- */
+const crOpenings = [
+  { x: 0, y: 0.02,  w: 2.5, h: 7.0, door: true },
+  { x: 0, y: 10.02, w: 2.5, h: 7.0, door: true }
+];
+const crWall = makeWall(CR_W, H, TI, crOpenings, matCR);
+crWall.position.set(CR_CX, 0, CR_Z);
+house.add(crWall);
+
+/* --- SECOND FLOOR slab --- */
+const secondFloor = new THREE.Group();
+secondFloor.add(makePrism(PLAN, F2_Y - 0.25, 0.5, matFloor, [STAIR_HOLE]));
+house.add(secondFloor);
+
+/* --- HAGDAN 2F --- */
+const stairsGroup = new THREE.Group();
+/* =========================================================
+   L-SHAPE STAIRS + WIDE LANDING + SINGLE RAILING + 2F FENCE
+   Bottom leg: 3 steps EAST → landing → Main leg: 12 steps NORTH
+   ========================================================= */
+
+/* ---- L-shape constants ---- */
+const L_BOT_STEP_RISE = 2.0 / 3;             // 0.667 ft
+const L_BOT_STEP_RUN  = 0.6;                 // east
+const L_BOT_N         = 4;                   // 4 hakbang na nakaliko, nakadikit sa lupa
+const L_BOT_X_START   = 3.5 - L_BOT_N * L_BOT_STEP_RUN;   // 1.1 → 3.5
+const L_BOT_Z_CENTER  = 3.4;                 // z-center ng mga hakbang sa ibaba
+const L_BOT_DEPTH     = 2.8;                 // z 2.0 → 4.8 (kasing-lapad ng landing)
+
+const L_LAND_Y        = L_BOT_N * L_BOT_STEP_RISE;   // 2.667 — landing (solid, nakadikit sa lupa)
+const L_LAND_Z_S      = 4.8;
+const L_LAND_Z_N      = 2.0;
+
+/* Ang pataas na hagdan ay nagsisimula na mismo sa dulo ng nakalikong bahagi (z = 2.0): mas maikli, 9 hakbang */
+const L_MAIN_N         = 9;
+const L_MAIN_Z0        = L_LAND_Z_N;         // 2.0
+const L_MAIN_Z1        = -3.2;
+const L_MAIN_STEP_RISE = (F2_Y + 0.25 - L_LAND_Y) / L_MAIN_N;   // ang huling hakbang ay kapantay ng sahig ng 2F
+const L_MAIN_STEP_RUN  = (L_MAIN_Z0 - L_MAIN_Z1) / L_MAIN_N;
+
+/* ---- Bottom 3 steps (going east) ---- */
+const botStairsGroup = new THREE.Group();
+for (let i = 0; i < L_BOT_N; i++) {
+  const topY  = (i + 1) * L_BOT_STEP_RISE;
+  const xCent = L_BOT_X_START + (i + 0.5) * L_BOT_STEP_RUN;
+  const step = new THREE.Mesh(
+    new THREE.BoxGeometry(L_BOT_STEP_RUN, topY, L_BOT_DEPTH),
+    matStair
+  );
+  step.position.set(xCent, topY / 2, L_BOT_Z_CENTER);
+  step.castShadow = true;
+  step.receiveShadow = true;
+  botStairsGroup.add(step);
+}
+house.add(botStairsGroup);
+
+/* ---- Bottom landing (y = 2.0) ---- */
+const botLanding = new THREE.Mesh(
+  new THREE.BoxGeometry(STAIR_X2 - STAIR_X1, L_LAND_Y, L_LAND_Z_S - L_LAND_Z_N),
+  matFloor
+);
+botLanding.position.set(
+  (STAIR_X1 + STAIR_X2) / 2,
+  L_LAND_Y / 2,
+  (L_LAND_Z_S + L_LAND_Z_N) / 2
+);
+botLanding.castShadow = true;
+botLanding.receiveShadow = true;
+house.add(botLanding);
+
+/* ---- Main 12 steps (going north) — LUTANG: waist-slab na may bukas na ilalim (hindi kasagad sa lupa).
+   Ang nakadikit lang sa lupa ay ang 3 hakbang na nakaliko sa ibaba. ---- */
+const L_SLAB_T = 1.0;                                    // kapal ng slab (patayo)
+const L_LINE = z => L_LAND_Y + (L_MAIN_Z0 - z) * (L_MAIN_STEP_RISE / L_MAIN_STEP_RUN);   // linya ng "concave corners"
+{
+  const sh = new THREE.Shape();
+  sh.moveTo(L_MAIN_Z0, L_LAND_Y - L_SLAB_T);
+  sh.lineTo(L_MAIN_Z0, L_LAND_Y);
+  sh.lineTo(L_MAIN_Z1, L_LINE(L_MAIN_Z1));
+  sh.lineTo(L_MAIN_Z1, L_LINE(L_MAIN_Z1) - L_SLAB_T);
+  sh.closePath();
+  const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: STAIR_X2 - STAIR_X1, bevelEnabled: false }), matStair);
+  slab.rotation.y = -Math.PI / 2;            // local x → world +z, extrude → -x
+  slab.position.x = STAIR_X2;
+  slab.castShadow = true; slab.receiveShadow = true;
+  stairsGroup.add(slab);
+}
+for (let i = 0; i < L_MAIN_N; i++) {
+  const topY  = L_LAND_Y + (i + 1) * L_MAIN_STEP_RISE;
+  const zF    = L_MAIN_Z0 - i * L_MAIN_STEP_RUN;
+  const botY  = L_LINE(zF) - 0.3;                         // nakabaon sa slab
+  const zCent = zF - 0.5 * L_MAIN_STEP_RUN;
+  const step = new THREE.Mesh(
+    new THREE.BoxGeometry(STAIR_X2 - STAIR_X1, topY - botY, L_MAIN_STEP_RUN),
+    matStair
+  );
+  step.position.set((STAIR_X1 + STAIR_X2) / 2, (topY + botY) / 2, zCent);
+  step.castShadow = true;
+  step.receiveShadow = true;
+  stairsGroup.add(step);
+}
+house.add(stairsGroup);
+
+/* ---- 2F landing (extends east to x=7.0 — aligned with door at x=6.8) ---- */
+const L2_LAND_X1  = 7.0;
+const L2_LAND_Z_S = L_MAIN_Z1;               // -3.2
+const L2_LAND_Z_N = STAIR_Z_BACK;            // -6.5
+
+const landingMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(L2_LAND_X1 - STAIR_X1, 0.5, L2_LAND_Z_S - L2_LAND_Z_N),
+  matFloor
+);
+landingMesh.position.set(
+  (STAIR_X1 + L2_LAND_X1) / 2,
+  F2_Y - 0.25,
+  (L2_LAND_Z_S + L2_LAND_Z_N) / 2
+);
+landingMesh.castShadow = true;
+landingMesh.receiveShadow = true;
+house.add(landingMesh);
+
+/* =========================================================
+   SINGLE-SIDE RAILING (left/west only — right side has wall)
+   ========================================================= */
+function buildSingleStairRailing() {
+  const g = new THREE.Group();
+  const RAIL_H   = 3.0;
+  const TOP_W    = 0.21;
+  const POST_W   = 0.167;
+  const BOT_W    = 0.125;
+  const PICKET_W = 0.0625;
+  const sideX    = STAIR_X1 - 0.05;
+
+  /* Main run sloped railing */
+  const zA = L_MAIN_Z0;
+  const zB = L_MAIN_Z1;
+  const railYA = L_LAND_Y + RAIL_H;
+  const railYB = F2_Y + 0.25 + RAIL_H;
+  const dy = railYB - railYA;
+  const dz = zB - zA;
+  const railLen = Math.hypot(dy, dz);
+  const railAngle = Math.atan2(dz, dy);
+  const midY = (railYA + railYB) / 2;
+  const midZ = (zA + zB) / 2;
+
+  const handrail = new THREE.Mesh(
+    new THREE.BoxGeometry(TOP_W, railLen, TOP_W),
+    matSteel
+  );
+  handrail.rotation.x = railAngle;
+  handrail.position.set(sideX, midY, midZ);
+  handrail.castShadow = true;
+  g.add(handrail);
+
+  const botrail = new THREE.Mesh(
+    new THREE.BoxGeometry(BOT_W, railLen - 0.12, BOT_W),
+    matSteel
+  );
+  botrail.rotation.x = railAngle;
+  botrail.position.set(sideX, midY - RAIL_H + BOT_W, midZ);
+  botrail.castShadow = true;
+  g.add(botrail);
+
+  for (let i = 0; i < 5; i++) {
+    const t = i / 4;
+    const z = zA + t * dz;
+    const railY = railYA + t * dy;
+
+    const post = new THREE.Mesh(
+      new THREE.BoxGeometry(POST_W, RAIL_H, POST_W),
+      matSteel
+    );
+    post.position.set(sideX, railY - RAIL_H / 2, z);
+    post.castShadow = true;
+    g.add(post);
+
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(POST_W + 0.06, 0.05, POST_W + 0.06),
+      matSteelAccent
+    );
+    cap.position.set(sideX, railY + 0.025, z);
+    cap.castShadow = true;
+    g.add(cap);
+  }
+
+  const nPickets = Math.floor(Math.abs(dz) / 0.34);
+  const picketH = RAIL_H - TOP_W - BOT_W;
+  for (let i = 1; i < nPickets; i++) {
+    const t = i / (nPickets + 1);
+    const z = zA + t * dz;
+    const railY = railYA + t * dy;
+
+    const picket = new THREE.Mesh(
+      new THREE.BoxGeometry(PICKET_W, picketH, PICKET_W),
+      matSteelAccent
+    );
+    picket.position.set(sideX, railY - RAIL_H / 2, z);
+    picket.castShadow = true;
+    g.add(picket);
+  }
+
+  /* 2F landing horizontal railing (west edge) */
+  const zL0 = L2_LAND_Z_S;
+  const zL1 = L2_LAND_Z_N;
+  const landRailY = F2_Y + RAIL_H;
+  const landLen = Math.abs(zL1 - zL0);
+  const landMidZ = (zL0 + zL1) / 2;
+
+  const landTop = new THREE.Mesh(
+    new THREE.BoxGeometry(TOP_W, TOP_W, landLen),
+    matSteel
+  );
+  landTop.position.set(sideX, landRailY - TOP_W / 2, landMidZ);
+  landTop.castShadow = true;
+  g.add(landTop);
+
+  const landBot = new THREE.Mesh(
+    new THREE.BoxGeometry(BOT_W, BOT_W, landLen),
+    matSteel
+  );
+  landBot.position.set(sideX, F2_Y + BOT_W / 2 + 0.02, landMidZ);
+  landBot.castShadow = true;
+  g.add(landBot);
+
+  [zL0, zL1].forEach(z => {
+    const post = new THREE.Mesh(
+      new THREE.BoxGeometry(POST_W, RAIL_H, POST_W),
+      matSteel
+    );
+    post.position.set(sideX, F2_Y + RAIL_H / 2, z);
+    post.castShadow = true;
+    g.add(post);
+
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(POST_W + 0.06, 0.05, POST_W + 0.06),
+      matSteelAccent
+    );
+    cap.position.set(sideX, landRailY + 0.025, z);
+    cap.castShadow = true;
+    g.add(cap);
+  });
+
+  const nLandP = Math.floor(landLen / 0.34);
+  for (let i = 1; i < nLandP; i++) {
+    const t = i / nLandP;
+    const z = zL0 + t * (zL1 - zL0);
+    const picket = new THREE.Mesh(
+      new THREE.BoxGeometry(PICKET_W, picketH, PICKET_W),
+      matSteelAccent
+    );
+    picket.position.set(sideX, F2_Y + RAIL_H / 2, z);
+    picket.castShadow = true;
+    g.add(picket);
+  }
+
+  return g;
+}
+
+house.add(buildSingleStairRailing());
+
+/* =========================================================
+   2F FLOOR FENCE — around stair hole (safety rail)
+   ========================================================= */
+function build2FFloorFence() {
+  const g = new THREE.Group();
+  const FENCE_H = 3.0;
+  const TOP_W = 0.18;
+  const POST_W = 0.15;
+  const PICKET_W = 0.055;
+
+  function fenceSegment(x1, z1, x2, z2) {
+    const dx = x2 - x1, dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    const ang = Math.atan2(dx, dz);
+    const midX = (x1 + x2) / 2;
+    const midZ = (z1 + z2) / 2;
+
+    const top = new THREE.Mesh(
+      new THREE.BoxGeometry(TOP_W, TOP_W, len),
+      matSteel
+    );
+    top.position.set(midX, F2_Y + FENCE_H - TOP_W / 2, midZ);
+    top.rotation.y = ang;
+    top.castShadow = true;
+    g.add(top);
+
+    const bot = new THREE.Mesh(
+      new THREE.BoxGeometry(TOP_W * 0.7, TOP_W * 0.7, len),
+      matSteel
+    );
+    bot.position.set(midX, F2_Y + 0.15, midZ);
+    bot.rotation.y = ang;
+    bot.castShadow = true;
+    g.add(bot);
+
+    [[x1, z1], [x2, z2]].forEach(([px, pz]) => {
+      const post = new THREE.Mesh(
+        new THREE.BoxGeometry(POST_W, FENCE_H, POST_W),
+        matSteel
+      );
+      post.position.set(px, F2_Y + FENCE_H / 2, pz);
+      post.castShadow = true;
+      g.add(post);
+
+      const cap = new THREE.Mesh(
+        new THREE.BoxGeometry(POST_W + 0.06, 0.05, POST_W + 0.06),
+        matSteelAccent
+      );
+      cap.position.set(px, F2_Y + FENCE_H + 0.025, pz);
+      cap.castShadow = true;
+      g.add(cap);
+    });
+
+    const nPick = Math.floor(len / 0.35);
+    const picketH = FENCE_H - TOP_W - 0.2;
+    for (let i = 1; i < nPick; i++) {
+      const t = i / nPick;
+      const px = x1 + t * dx;
+      const pz = z1 + t * dz;
+      const picket = new THREE.Mesh(
+        new THREE.BoxGeometry(PICKET_W, picketH, PICKET_W),
+        matSteelAccent
+      );
+      picket.position.set(px, F2_Y + 0.15 + picketH / 2, pz);
+      picket.castShadow = true;
+      g.add(picket);
+    }
+  }
+
+  /* Left edge of hole (x=3.4) */
+  fenceSegment(3.4, 4.8, 3.4, L2_LAND_Z_S);
+  /* Front edge of hole (z=4.8) */
+  fenceSegment(3.4, 4.8, 6.6, 4.8);
+
+  return g;
+}
+
+// house.add(build2FFloorFence());   // inalis — sobrang rehas sa paligid ng butas ng hagdan
+
+
+
+/* --- HAGDAN SA ROOF --- */
+const stairs2Group = new THREE.Group();
+const step2Rise = (H - F2_Y) / STAIR2_STEPS;
+const step2Run  = (STAIR2_Z_FRONT - STAIR2_Z_BACK) / STAIR2_STEPS;
+
+for (let i = 0; i < STAIR2_STEPS; i++) {
+  const stepH = (i + 1) * step2Rise;
+  const zCenter = STAIR2_Z_BACK + (i + 0.5) * step2Run;
+  const step = new THREE.Mesh(
+    new THREE.BoxGeometry(STAIR2_X2 - STAIR2_X1, stepH, step2Run),
+    matStair
+  );
+  step.position.set((STAIR2_X1 + STAIR2_X2) / 2, F2_Y + stepH / 2, zCenter);
+  step.castShadow = true;
+  step.receiveShadow = true;
+  stairs2Group.add(step);
+}
+house.add(stairs2Group);
+
+/* =========================================================
+   PASILYO RAILING — 3 FT · SQUARE TUBE STEEL (ANGLE BAR)
+   ========================================================= */
+function buildPasilyoRailing() {
+  const group = new THREE.Group();
+
+  const zA = DIV_Z;
+  const zB = CR_Z;
+  const xA = RIGHT_OUTER_AT_Z(zA);
+  const xB = RIGHT_OUTER_AT_Z(zB);
+
+  const dx = xB - xA;
+  const dz = zB - zA;
+  const len = Math.hypot(dx, dz);
+  const ang = Math.atan2(dx, dz);
+
+  const RAIL_H   = 3.0;
+  const TOP_W    = 0.21;
+  const POST_W   = 0.167;
+  const BOT_W    = 0.125;
+  const PICKET_W = 0.0625;
+  const Y0       = F2_Y;
+
+  const yTop = Y0 + RAIL_H;
+  const yBot = Y0 + 0.30;
+
+  const nPosts = 7;
+  for (let i = 0; i < nPosts; i++) {
+    const t = i / (nPosts - 1);
+    const px = xA + dx * t;
+    const pz = zA + dz * t;
+
+    const post = new THREE.Mesh(
+      new THREE.BoxGeometry(POST_W, RAIL_H, POST_W),
+      matSteel
+    );
+    post.position.set(px, Y0 + RAIL_H / 2, pz);
+    post.castShadow = true;
+    post.receiveShadow = true;
+    group.add(post);
+
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(POST_W + 0.06, 0.05, POST_W + 0.06),
+      matSteelAccent
+    );
+    cap.position.set(px, yTop + 0.025, pz);
+    cap.castShadow = true;
+    group.add(cap);
+  }
+
+  const midX = (xA + xB) / 2;
+  const midZ = (zA + zB) / 2;
+
+  const topRail = new THREE.Mesh(
+    new THREE.BoxGeometry(TOP_W, TOP_W, len),
+    matSteel
+  );
+  topRail.position.set(midX, yTop - TOP_W / 2, midZ);
+  topRail.rotation.y = ang;
+  topRail.castShadow = true;
+  topRail.receiveShadow = true;
+  group.add(topRail);
+
+  const botRail = new THREE.Mesh(
+    new THREE.BoxGeometry(BOT_W, BOT_W, len),
+    matSteel
+  );
+  botRail.position.set(midX, yBot, midZ);
+  botRail.rotation.y = ang;
+  botRail.castShadow = true;
+  botRail.receiveShadow = true;
+  group.add(botRail);
+
+  const picketGap = 0.36;
+  const nPickets = Math.floor(len / picketGap);
+  const picketH = (yTop - TOP_W) - yBot;
+
+  for (let i = 1; i <= nPickets; i++) {
+    const t = i / (nPickets + 1);
+    const px = xA + dx * t;
+    const pz = zA + dz * t;
+
+    const picket = new THREE.Mesh(
+      new THREE.BoxGeometry(PICKET_W, picketH, PICKET_W),
+      matSteelAccent
+    );
+    picket.position.set(px, yBot + picketH / 2, pz);
+    picket.castShadow = true;
+    picket.receiveShadow = true;
+    group.add(picket);
+  }
+
+  return group;
+}
+
+const pasilyoRail = buildPasilyoRailing();
+house.add(pasilyoRail);
+
+/* --- HALIGI --- */
+const column = new THREE.Mesh(
+  new THREE.BoxGeometry(COL, F2_Y, COL),
+  matCol
+);
+column.position.set(COL_X, F2_Y / 2, COL_Z);
+column.castShadow = true;
+column.receiveShadow = true;
+house.add(column);
+
+/* --- HALIGI 2 — eksaktong gitna ng unahan (loob), 1F hanggang 2F ---
+   Gitna ng front section: x = 0 (gitna ng lapad), z = 12.5 (gitna ng z=5 → z=20).
+   Buong taas (0 → bubong) dahil tuloy-tuloy ito sa 2 palapag. */
+const COL2_X = 0;
+const COL2_Z = 12.5;
+const column2 = new THREE.Mesh(
+  new THREE.BoxGeometry(COL, H, COL),
+  matCol
+);
+column2.position.set(COL2_X, H / 2, COL2_Z);
+column2.castShadow = true;
+column2.receiveShadow = true;
+house.add(column2);
+
+/* --- BUBONG --- */
+const roof = makePrism(PLAN, H, 0.6, matRoof, [ROOF_HOLE]);
+house.add(roof);
+
+/* --- PARAPET (3 ft) --- */
+const PARAPET_H  = 3.0;
+const PARAPET_Y0 = H + 0.6;
+const parapetGroup = new THREE.Group();
+house.add(parapetGroup);
+
+const mkParaBox = (w, h, d, x, y, z) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matParapet);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parapetGroup.add(m);
+  return m;
+};
+
+mkParaBox(W, PARAPET_H, T, 0, PARAPET_Y0 + PARAPET_H / 2, D / 2 - T / 2);
+mkParaBox(T, PARAPET_H, 15, W / 2 - T / 2, PARAPET_Y0 + PARAPET_H / 2, 12.5);
+
+const pRightAngle = makeAngledWall(
+  W / 2, DIV_Z,
+  BR_X, -D / 2,
+  T, PARAPET_H, matParapet
+);
+pRightAngle.position.y = PARAPET_Y0;
+parapetGroup.add(pRightAngle);
+
+mkParaBox(BACK_W, PARAPET_H, T, BACK_CX, PARAPET_Y0 + PARAPET_H / 2, -D / 2 + T / 2);
+mkParaBox(T, PARAPET_H, D, -W / 2 + T / 2, PARAPET_Y0 + PARAPET_H / 2, 0);
+
+/* =========================================================
+   KUSINA + DINING — 2F FRONT (DINING+KITCHEN) & 1F FRONT (KITCHEN)
+   ========================================================= */
+const matCabinet     = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.72, metalness: 0.05 });
+const matCabinetDark = new THREE.MeshStandardMaterial({ color: 0x5e432b, roughness: 0.78 });
+const matCounter     = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.30, metalness: 0.30 });
+const matAppl        = new THREE.MeshStandardMaterial({ color: 0x30363d, roughness: 0.38, metalness: 0.65 });
+const matSinkSteel   = new THREE.MeshStandardMaterial({ color: 0xc2c8ce, roughness: 0.22, metalness: 0.92 });
+const matWoodT       = new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.75 });
+const matWoodLeg     = new THREE.MeshStandardMaterial({ color: 0x6f5136, roughness: 0.80 });
+
+/* ---------- KITCHEN BUILDER (reusable for 1F & 2F) ---------- */
+function buildKitchen(baseY, zStart = 6.5, sinkZ = 10.0, L = false) {
+  const g = new THREE.Group();
+  g.position.y = baseY;
+
+  const box = (w,h,d,x,y,z,mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+    m.position.set(x,y,z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+    return m;
+  };
+
+  const wallX   = W / 2 - T;
+  const C_DEPTH = 2.0;
+  const C_FRONT = wallX - C_DEPTH;
+  const C_H     = 3.0;
+  const C_Z0    = zStart;
+  const C_Z1    = L ? 19.5 : 17.5;
+  const C_LEN   = C_Z1 - C_Z0;
+  const C_ZC    = (C_Z0 + C_Z1) / 2;
+  const C_XC    = (wallX + C_FRONT) / 2;
+
+  box(C_DEPTH - 0.30, 0.35, C_LEN - 0.10, C_XC - 0.15, 0.175, C_ZC, matCabinetDark);
+
+  const bodyY0 = 0.35, bodyY1 = C_H - 0.15;
+  box(C_DEPTH, bodyY1 - bodyY0, C_LEN, C_XC, (bodyY0+bodyY1)/2, C_ZC, matCabinet);
+
+  box(C_DEPTH + 0.15, 0.15, C_LEN + 0.10, C_XC - 0.075, C_H - 0.075, C_ZC, matCounter);
+
+  const gap = 0.06, nD = L ? 9 : 6;
+  const dL = (C_LEN - gap*(nD+1)) / nD;
+  for (let i = 0; i < nD; i++) {
+    const zc = C_Z0 + gap + dL/2 + i*(dL + gap);
+    box(0.05, bodyY1 - bodyY0 - 0.15, dL, C_FRONT - 0.025, (bodyY0+bodyY1)/2, zc, matCabinet);
+    box(0.04, 0.08, 0.45, C_FRONT - 0.07, bodyY1 - 0.30, zc, matSteelAccent);
+  }
+
+  if (L) {
+    /* L-SHAPE: mahabang hanay sa kanang pader + maikling paa (mesa/counter na kahoy) sa tapat ng CR.
+       Walang lababo, kalan o ref. */
+    const LX0 = 6.6, LX1 = C_FRONT, LZ1 = C_Z1, LZ0 = C_Z1 - 2.0;   // paa ng L: nakadikit sa harap na pader
+    const lxc = (LX0 + LX1) / 2, lzc = (LZ0 + LZ1) / 2, llen = LX1 - LX0;
+    box(llen - 0.3, 0.35, 1.7, lxc, 0.175, lzc, matCabinetDark);
+    box(llen, bodyY1 - bodyY0, 2.0, lxc, (bodyY0 + bodyY1) / 2, lzc, matCabinet);
+    box(llen + 0.1, 0.15, 2.15, lxc - 0.05, C_H - 0.075, lzc, matWoodT);       // kahoy na table top
+    const nL = 3, lL = (llen - gap * (nL + 1)) / nL;
+    for (let i = 0; i < nL; i++) {
+      const xc = LX0 + gap + lL / 2 + i * (lL + gap);
+      box(lL, bodyY1 - bodyY0 - 0.15, 0.05, xc, (bodyY0 + bodyY1) / 2, LZ0 - 0.025, matCabinet);
+      box(0.45, 0.08, 0.04, xc, bodyY1 - 0.30, LZ0 - 0.07, matSteelAccent);
+    }
+    // 2 stool sa harap ng paa ng L
+    [7.3, 8.8].forEach(sx => {
+      const sz = LZ0 - 0.75;
+      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.14, 20), matWoodT);
+      seat.position.set(sx, 2.05, sz); seat.castShadow = true; g.add(seat);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.0, 10), matSteelAccent);
+      stem.position.set(sx, 1.0, sz); g.add(stem);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 20), matSteelAccent);
+      base.position.set(sx, 0.03, sz); g.add(base);
+    });
+    // LABABO — sa ilalim ng bintana (z ≈ 15.5)
+    const SKZ = 15.5;
+    box(1.9, 0.05, 1.4, C_XC, C_H + 0.025, SKZ, matAppl);
+    box(1.65, 0.03, 1.15, C_XC, C_H + 0.055, SKZ, matSinkSteel);
+    const fct = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 12), matSinkSteel);
+    fct.position.set(wallX - 0.40, C_H + 0.45, SKZ); fct.castShadow = true; g.add(fct);
+    const spt = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 12), matSinkSteel);
+    spt.rotation.z = Math.PI / 2; spt.position.set(wallX - 0.75, C_H + 0.88, SKZ); spt.castShadow = true; g.add(spt);
+
+    // KALAN — nakapatong sa dulo ng hanay, sagad sa pader ng CR
+    const STZ = C_Z0 + 1.4;
+    box(1.9, 0.05, 2.0, C_XC, C_H + 0.075, STZ, matAppl);
+    [[-0.42,-0.55],[0.42,-0.55],[-0.42,0.55],[0.42,0.55]].forEach(([dx,dz]) => {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.04, 18), matAppl);
+      b.position.set(C_XC + dx, C_H + 0.13, STZ + dz);
+      b.castShadow = true;
+      g.add(b);
+    });
+    box(1.25, 0.6, 2.1, wallX - 0.65, 5.95, STZ, matAppl);          // range hood
+
+    // ISLAND na table para sa paghahanda ng pagkain
+    const IX0 = 5.7, IX1 = 7.5, IZ0 = 11.3, IZ1 = 15.6;
+    const ixc = (IX0 + IX1) / 2, izc = (IZ0 + IZ1) / 2, ilen = IZ1 - IZ0;
+    box(IX1 - IX0 - 0.3, 0.35, ilen - 0.3, ixc, 0.175, izc, matCabinetDark);
+    box(IX1 - IX0, bodyY1 - bodyY0, ilen, ixc, (bodyY0 + bodyY1) / 2, izc, matCabinet);
+    box(IX1 - IX0 + 0.9, 0.15, ilen + 0.2, ixc - 0.45, C_H - 0.075, izc, matWoodT);   // top na may overhang sa kanluran
+    box(0.85, 0.04, 1.3, ixc - 0.3, C_H + 0.02, izc - 0.5, matWoodLeg);            // cutting board
+    const nI = 4, iL = (ilen - gap * (nI + 1)) / nI;
+    for (let i = 0; i < nI; i++) {
+      const zc = IZ0 + gap + iL / 2 + i * (iL + gap);
+      box(0.05, bodyY1 - bodyY0 - 0.15, iL, IX1 + 0.025, (bodyY0 + bodyY1) / 2, zc, matCabinet);
+      box(0.04, 0.08, 0.45, IX1 + 0.07, bodyY1 - 0.30, zc, matSteelAccent);
+    }
+    [12.5, 14.4].forEach(sz => {
+      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.14, 20), matWoodT);
+      seat.position.set(IX0 - 0.95, 2.05, sz); seat.castShadow = true; g.add(seat);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.0, 10), matSteelAccent);
+      stem.position.set(IX0 - 0.95, 1.0, sz); g.add(stem);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 20), matSteelAccent);
+      base.position.set(IX0 - 0.95, 0.03, sz); g.add(base);
+    });
+
+    // KAHOY NA CABINET SA TAAS — buong haba ng hanay sa pader
+    const UZ0 = C_Z0, UZ1 = C_Z1 - 0.05, UD = 1.30, UY0 = 6.27, UY1 = 9.75;   // sagad sa kisame ng 1F
+    const UZC = (UZ0 + UZ1) / 2;
+    box(UD, UY1 - UY0, UZ1 - UZ0, wallX - UD / 2, (UY0 + UY1) / 2, UZC, matCabinet);
+    // (walang backsplash board — kita ang pader at ang bintana sa pagitan ng counter at ng upper cabinets)
+    const nU2 = 6, uL2 = ((UZ1 - UZ0) - gap * (nU2 + 1)) / nU2;
+    for (let i = 0; i < nU2; i++) {
+      const zc = UZ0 + gap + uL2 / 2 + i * (uL2 + gap);
+      box(0.04, UY1 - UY0 - 0.12, uL2, wallX - UD - 0.02, (UY0 + UY1) / 2, zc, matCabinet);
+      box(0.035, 0.28, 0.04, wallX - UD - 0.04, UY0 + 0.18, zc + uL2 / 2 - 0.12, matSteelAccent);
+    }
+    return g;
+  }
+
+  const SINK_Z = sinkZ;
+  box(1.9, 0.05, 1.4, C_XC, C_H + 0.025, SINK_Z, matAppl);
+  box(1.65, 0.03, 1.15, C_XC, C_H + 0.055, SINK_Z, matSinkSteel);
+
+  const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 12), matSinkSteel);
+  faucet.position.set(wallX - 0.40, C_H + 0.45, SINK_Z);
+  faucet.castShadow = true;
+  g.add(faucet);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 12), matSinkSteel);
+  spout.rotation.z = Math.PI/2;
+  spout.position.set(wallX - 0.75, C_H + 0.88, SINK_Z);
+  spout.castShadow = true;
+  g.add(spout);
+
+  const ST_Z = 14.5;
+  box(1.9, 0.05, 2.0, C_XC, C_H + 0.025, ST_Z, matAppl);
+  [[-0.42,-0.55],[0.42,-0.55],[-0.42,0.55],[0.42,0.55]].forEach(([dx,dz]) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.04, 18), matAppl);
+    b.position.set(C_XC + dx, C_H + 0.075, ST_Z + dz);
+    b.castShadow = true;
+    g.add(b);
+  });
+
+  const U_Z0 = 13.2, U_Z1 = 17.4;
+  const U_D   = 1.30;
+  const U_Y0  = 5.40, U_Y1 = 7.00;
+  const U_ZC  = (U_Z0 + U_Z1) / 2;
+
+  box(U_D, U_Y1 - U_Y0, U_Z1 - U_Z0, wallX - U_D/2, (U_Y0+U_Y1)/2, U_ZC, matCabinet);
+  box(0.05, U_Y0 - C_H, U_Z1 - U_Z0, wallX - 0.03, (C_H + U_Y0)/2, U_ZC, matCabinetDark);
+
+  const nU = 3, uL = ((U_Z1 - U_Z0) - gap*(nU+1)) / nU;
+  for (let i = 0; i < nU; i++) {
+    const zc = U_Z0 + gap + uL/2 + i*(uL + gap);
+    box(0.04, U_Y1 - U_Y0 - 0.12, uL, wallX - U_D - 0.02, (U_Y0+U_Y1)/2, zc, matCabinet);
+    box(0.035, 0.28, 0.04, wallX - U_D - 0.04, U_Y0 + 0.18, zc + uL/2 - 0.12, matSteelAccent);
+  }
+
+  const F_Z0 = 17.6, F_Z1 = 19.6;
+  const F_D   = 2.20;
+  const F_H   = 5.80;
+  const F_XC  = wallX - F_D/2;
+  const F_ZC  = (F_Z0 + F_Z1) / 2;
+  box(F_D, F_H, F_Z1 - F_Z0, F_XC, F_H/2 + 0.02, F_ZC, matAppl);
+  box(F_D + 0.02, 0.05, F_Z1 - F_Z0 - 0.08, F_XC, F_H*0.62, F_ZC, matCabinetDark);
+  box(0.05, 0.9, 0.05, F_XC - F_D/2 - 0.03, F_H*0.78, F_Z0 + 0.18, matSteelAccent);
+  box(0.05, 0.7, 0.05, F_XC - F_D/2 - 0.03, F_H*0.45, F_Z0 + 0.18, matSteelAccent);
+
+  return g;
+}
+
+/* ---------- DINING TABLE + 6 CHAIRS (2F only) ---------- */
+function buildDiningTable(baseY) {
+  const g = new THREE.Group();
+  g.position.y = baseY;
+
+  const TX = -1.5, TZ = 12.5;
+  const TW = 6.5, TD = 3.2, TH = 2.5;
+
+  const top = new THREE.Mesh(new THREE.BoxGeometry(TW, 0.16, TD), matWoodT);
+  top.position.set(TX, TH, TZ);
+  top.castShadow = true;
+  top.receiveShadow = true;
+  g.add(top);
+
+  const inset = 0.35;
+  [[TX - TW/2 + inset, TZ - TD/2 + inset],
+   [TX + TW/2 - inset, TZ - TD/2 + inset],
+   [TX - TW/2 + inset, TZ + TD/2 - inset],
+   [TX + TW/2 - inset, TZ + TD/2 - inset]].forEach(([lx,lz]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.25, TH, 0.25), matWoodLeg);
+    leg.position.set(lx, TH/2, lz);
+    leg.castShadow = true;
+    leg.receiveShadow = true;
+    g.add(leg);
+  });
+
+  function chair(cx, cz, rotY) {
+    const c = new THREE.Group();
+    c.position.set(cx, 0, cz);
+    c.rotation.y = rotY;
+
+    const seatH = 1.5, seatW = 1.3, seatD = 1.3;
+
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(seatW, 0.12, seatD), matWoodT);
+    seat.position.y = seatH;
+    seat.castShadow = true; seat.receiveShadow = true;
+    c.add(seat);
+
+    const back = new THREE.Mesh(new THREE.BoxGeometry(seatW, 1.6, 0.12), matWoodT);
+    back.position.set(0, seatH + 0.8, -seatD/2 + 0.06);
+    back.castShadow = true; back.receiveShadow = true;
+    c.add(back);
+
+    const lx = seatW/2 - 0.12, lz = seatD/2 - 0.12;
+    [[-lx,-lz],[lx,-lz],[-lx,lz],[lx,lz]].forEach(([px,pz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.10, seatH, 0.10), matWoodLeg);
+      leg.position.set(px, seatH/2, pz);
+      leg.castShadow = true; leg.receiveShadow = true;
+      c.add(leg);
+    });
+
+    g.add(c);
+  }
+
+  const offZ = TD/2 + 0.75;
+  const offX = TW/2 + 0.75;
+
+  chair(TX - 1.6, TZ - offZ, 0);
+  chair(TX + 1.6, TZ - offZ, 0);
+  chair(TX - 1.6, TZ + offZ, Math.PI);
+  chair(TX + 1.6, TZ + offZ, Math.PI);
+  chair(TX - offX, TZ, Math.PI/2);
+  chair(TX + offX, TZ, -Math.PI/2);
+
+  return g;
+}
+
+/* ---- ILAGAY SA 2F FRONT ---- */
+/* TINANGGAL MUNA — tinatamaan ng gitnang haligi (x=0, z=12.5). Ibalik: i-uncomment. */
+// house.add(buildDiningTable(F2_Y + 0.25));
+house.add(buildKitchen(F2_Y + 0.25));
+
+/* ---- IREPLICATE SA 1F FRONT ---- */
+/* 1F: L-shape, nagsisimula sa z=9.25 (sagad sa pader ng CR 1F, na pinaikli ng 20%); walang lababo/kalan/ref */
+house.add(buildKitchen(0, 9.25, 0, true));
+
+/* =========================================================
+   1F FRONT — L-SHAPED SOFA (SOFT)
+   Left arm: z=15 → z=19.5 (mid sliding window → front wall)
+   Front arm: x=-8.5 → x=-0.37 (left wall → louvered window right edge)
+   ========================================================= */
+const matSofaFabric  = new THREE.MeshStandardMaterial({ color: 0x8a7260, roughness: 0.95, metalness: 0.0 });
+const matSofaCushion = new THREE.MeshStandardMaterial({ color: 0xa89a8a, roughness: 0.98, metalness: 0.0 });
+const matSofaWood    = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.75, metalness: 0.05 });
+const matSofaPillow  = new THREE.MeshStandardMaterial({ color: 0xd4a574, roughness: 0.92, metalness: 0.0 });
+
+function buildLShapeSofa(baseY) {
+  const g = new THREE.Group();
+  g.position.y = baseY;
+
+  const box = (w,h,d,x,y,z,mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+    m.position.set(x,y,z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+    return m;
+  };
+
+  // ---- Dimensions (feet) ----
+  const SOFA_D = 2.8;
+  const LEG_H  = 0.35;
+  const SEAT_T = 0.45;
+  const SEAT_H = LEG_H + SEAT_T;
+  const BACK_H = 2.9;
+  const BACK_T = 0.5;
+  const ARM_H  = 2.1;
+  const ARM_T  = 0.4;
+
+  // ---- World positions ----
+  const LEFT_X   = -8.5;
+  const FRONT_Z  = 19.5;
+  const LEFT_Z0  = 15.0;
+  const LEFT_Z1  = FRONT_Z;
+  const FRONT_X0 = LEFT_X;
+  const FRONT_X1 = -0.37;
+
+  const LEFT_LEN  = LEFT_Z1 - LEFT_Z0;
+  const FRONT_LEN = FRONT_X1 - FRONT_X0;
+  const LEFT_ZC   = (LEFT_Z0 + LEFT_Z1) / 2;
+  const FRONT_XC  = (FRONT_X0 + FRONT_X1) / 2;
+  const BACK_TOP  = BACK_H - SEAT_H;
+  const ARM_TOP   = ARM_H - SEAT_H;
+
+  // ----- Base plinth (wooden frame under seat) -----
+  box(SOFA_D, LEG_H, LEFT_LEN, LEFT_X + SOFA_D/2, LEG_H/2, LEFT_ZC, matSofaWood);
+  box(FRONT_LEN, LEG_H, SOFA_D, FRONT_XC, LEG_H/2, FRONT_Z - SOFA_D/2, matSofaWood);
+
+  // ----- LEFT ARM -----
+  box(SOFA_D, SEAT_T, LEFT_LEN,
+      LEFT_X + SOFA_D/2, LEG_H + SEAT_T/2, LEFT_ZC, matSofaFabric);
+  box(BACK_T, BACK_TOP, LEFT_LEN,
+      LEFT_X + BACK_T/2, SEAT_H + BACK_TOP/2, LEFT_ZC, matSofaFabric);
+  box(SOFA_D - BACK_T, ARM_TOP, ARM_T,
+      LEFT_X + BACK_T + (SOFA_D - BACK_T)/2,
+      SEAT_H + ARM_TOP/2,
+      LEFT_Z0 + ARM_T/2, matSofaFabric);
+
+  // ----- FRONT ARM -----
+  box(FRONT_LEN, SEAT_T, SOFA_D,
+      FRONT_XC, LEG_H + SEAT_T/2, FRONT_Z - SOFA_D/2, matSofaFabric);
+  box(FRONT_LEN, BACK_TOP, BACK_T,
+      FRONT_XC, SEAT_H + BACK_TOP/2, FRONT_Z - BACK_T/2, matSofaFabric);
+  box(ARM_T, ARM_TOP, SOFA_D - BACK_T,
+      FRONT_X1 - ARM_T/2,
+      SEAT_H + ARM_TOP/2,
+      FRONT_Z - BACK_T - (SOFA_D - BACK_T)/2, matSofaFabric);
+
+  // ----- SEAT CUSHIONS -----
+  const CUSH_T = 0.35;
+  const CUSH_Y = SEAT_H + CUSH_T/2;
+
+  const nCushL = 2;
+  const cushLGap = 0.08;
+  const cushLDepth = SOFA_D - BACK_T - 0.15;
+  const cushLLen = (LEFT_LEN - ARM_T - 0.1) / nCushL - cushLGap;
+  for (let i = 0; i < nCushL; i++) {
+    const zc = LEFT_Z0 + ARM_T + 0.05 + cushLLen/2 + i*(cushLLen + cushLGap);
+    box(cushLDepth, CUSH_T, cushLLen,
+        LEFT_X + BACK_T + cushLDepth/2,
+        CUSH_Y, zc, matSofaCushion);
+  }
+
+  const nCushF = 3;
+  const cushFGap = 0.08;
+  const cushFDepth = SOFA_D - BACK_T - 0.15;
+  const cushFLen = (FRONT_LEN - ARM_T - 0.1) / nCushF - cushFGap;
+  for (let i = 0; i < nCushF; i++) {
+    const xc = FRONT_X0 + 0.05 + cushFLen/2 + i*(cushFLen + cushFGap);
+    box(cushFLen, CUSH_T, cushFDepth,
+        xc, CUSH_Y,
+        FRONT_Z - BACK_T - cushFDepth/2, matSofaCushion);
+  }
+
+  // ----- BACK CUSHIONS -----
+  const BCUSH_T = 0.55;
+  const BCUSH_H = 1.3;
+  const BCUSH_Y = SEAT_H + CUSH_T + BCUSH_H/2;
+
+  for (let i = 0; i < nCushL; i++) {
+    const zc = LEFT_Z0 + ARM_T + 0.05 + cushLLen/2 + i*(cushLLen + cushLGap);
+    box(BCUSH_T, BCUSH_H, cushLLen - 0.02,
+        LEFT_X + BACK_T + BCUSH_T/2,
+        BCUSH_Y, zc, matSofaCushion);
+  }
+  for (let i = 0; i < nCushF; i++) {
+    const xc = FRONT_X0 + 0.05 + cushFLen/2 + i*(cushFLen + cushFGap);
+    box(cushFLen - 0.02, BCUSH_H, BCUSH_T,
+        xc, BCUSH_Y,
+        FRONT_Z - BACK_T - BCUSH_T/2, matSofaCushion);
+  }
+
+  // ----- THROW PILLOWS (accent) -----
+  const PIL_S = 1.15;
+  const PIL_T = 0.35;
+  const PIL_Y = SEAT_H + CUSH_T + PIL_S/2 + 0.05;
+
+  const pil1 = new THREE.Mesh(new THREE.BoxGeometry(PIL_T, PIL_S, PIL_S), matSofaPillow);
+  pil1.position.set(
+    LEFT_X + BACK_T + BCUSH_T + PIL_T/2 + 0.05,
+    PIL_Y,
+    FRONT_Z - BACK_T - BCUSH_T - PIL_T/2 - 0.1
+  );
+  pil1.rotation.y = 0.3;
+  pil1.castShadow = true;
+  g.add(pil1);
+
+  const pil2 = new THREE.Mesh(new THREE.BoxGeometry(PIL_S, PIL_S, PIL_T), matSofaPillow);
+  pil2.position.set(
+    FRONT_X1 - ARM_T - 1.4,
+    PIL_Y,
+    FRONT_Z - BACK_T - BCUSH_T - PIL_T/2 - 0.1
+  );
+  pil2.rotation.y = -0.1;
+  pil2.castShadow = true;
+  g.add(pil2);
+
+  return g;
+}
+
+house.add(buildLShapeSofa(0));
+
+/* =========================================================
+   LABELS
+   ========================================================= */
+const labelsGroup = new THREE.Group();
+scene.add(labelsGroup);
+
+function makeLabel(text, borderColor = '#7fd4ff') {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const ctx = c.getContext('2d');
+
+  const x = 20, y = 58, w = 472, h = 140, r = 40;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(10,22,38,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  ctx.fillStyle = '#eaf6ff';
+  ctx.font = 'bold 104px system-ui, "Segoe UI", Roboto, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 128);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  const mat = new THREE.SpriteMaterial({
+    map: tex, transparent: true,
+    depthTest: false, depthWrite: false
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(11, 5.5, 1);
+  return sprite;
+}
+
+function makeSectionLabel(text, borderColor = '#ffd27f') {
+  const c = document.createElement('canvas');
+  c.width = 768; c.height = 256;
+  const ctx = c.getContext('2d');
+
+  const x = 24, y = 44, w = 720, h = 168, r = 46;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(10,22,38,0.90)';
+  ctx.fill();
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 8;
+  ctx.stroke();
+
+  ctx.fillStyle = '#eaf6ff';
+  ctx.font = 'bold 56px system-ui, "Segoe UI", Roboto, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 384, 130);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  const mat = new THREE.SpriteMaterial({
+    map: tex, transparent: true,
+    depthTest: false, depthWrite: false
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(15, 5, 1);
+  return sprite;
+}
+
+function makeNumberLabel(num) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+
+  ctx.beginPath();
+  ctx.arc(128, 128, 112, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 195, 55, 0.96)';
+  ctx.fill();
+  ctx.strokeStyle = '#1a1a1a';
+  ctx.lineWidth = 10;
+  ctx.stroke();
+
+  ctx.fillStyle = '#1a1a1a';
+  ctx.font = 'bold 172px system-ui, "Segoe UI", Roboto, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(num), 128, 144);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  const mat = new THREE.SpriteMaterial({
+    map: tex, transparent: true,
+    depthTest: false, depthWrite: false
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(6, 6, 1);
+  return sprite;
+}
+
+const leftLabel = makeLabel('LEFT', '#7fd4ff');
+leftLabel.position.set(-W / 2 - 10, 11, 0);
+labelsGroup.add(leftLabel);
+
+const rightLabel = makeLabel('RIGHT', '#7fd4ff');
+rightLabel.position.set(W / 2 + 10, 11, 0);
+labelsGroup.add(rightLabel);
+
+const frontLabel = makeLabel('FRONT', '#ffd27f');
+frontLabel.position.set(0, 11, D / 2 + 10);
+labelsGroup.add(frontLabel);
+
+const backLabel = makeLabel('BACK', '#ffd27f');
+backLabel.position.set(0, 11, -D / 2 - 10);
+labelsGroup.add(backLabel);
+
+const frontSectionLabel = makeSectionLabel('HARAP · 15 FT', '#ffd27f');
+frontSectionLabel.position.set(0, 27, 12.5);
+labelsGroup.add(frontSectionLabel);
+
+const backSectionLabel = makeSectionLabel('LIKOD · 25 FT', '#7fd4ff');
+backSectionLabel.position.set(-3, 27, -7.5);
+labelsGroup.add(backSectionLabel);
+
+const stripLabel = makeSectionLabel('BALCONY PASILYO', '#9bffb0');
+stripLabel.position.set(9.5, 27, -7.5);
+labelsGroup.add(stripLabel);
+
+const crLabel = makeSectionLabel('CR · 5.5 FT', '#ffb3b3');
+crLabel.position.set(CR_CX, 27, CR_Z);
+labelsGroup.add(crLabel);
+
+const hagdanLabel = makeSectionLabel('HAGDAN 2F', '#ffd27f');
+hagdanLabel.position.set((STAIR_X1 + STAIR_X2) / 2, 27, -0.6);
+labelsGroup.add(hagdanLabel);
+
+const hagdanRoofLabel = makeSectionLabel('HAGDAN 2F→ROOF', '#ffd27f');
+hagdanRoofLabel.position.set((STAIR2_X1 + STAIR2_X2) / 2, 27, 0.4);
+labelsGroup.add(hagdanRoofLabel);
+
+const silid1FLabel = makeSectionLabel('SILID 1F', '#ffd27f');
+silid1FLabel.position.set(-7.625, 5, -13.75);
+labelsGroup.add(silid1FLabel);
+
+const vestLabel = makeSectionLabel('VESTIBULE 4×2.5', '#9bffb0');
+vestLabel.position.set(VEST_CX, 27, VEST_CZ);
+vestLabel.scale.set(11, 4, 1);
+labelsGroup.add(vestLabel);
+
+const label1F = makeSectionLabel('LOUVERED 1F', '#d8b878');
+label1F.position.set(W1F_WX, 9, D / 2 + 4);
+label1F.scale.set(11, 4, 1);
+labelsGroup.add(label1F);
+
+const label2F = makeSectionLabel('GRID MODERN 2F', '#d8b878');
+label2F.position.set(0, 22, D / 2 + 4);
+label2F.scale.set(11, 4, 1);
+labelsGroup.add(label2F);
+
+const paraLabel = makeSectionLabel('PARAPET · 3 FT', '#c8bfa8');
+paraLabel.position.set(0, 24.5, D / 2 + 8);
+paraLabel.scale.set(11, 4, 1);
+labelsGroup.add(paraLabel);
+
+const bigWinLabel = makeSectionLabel('FROSTED-CASEMENT · BIG', '#d9a7ff');
+bigWinLabel.position.set(-W / 2 - 12, 16, -2);
+bigWinLabel.scale.set(11, 4, 1);
+labelsGroup.add(bigWinLabel);
+
+const kitchenLabel = makeSectionLabel('KUSINA · KITCHEN', '#ffb3b3');
+kitchenLabel.position.set(W / 2 + 12, 15, 13);
+kitchenLabel.scale.set(11, 4, 1);
+labelsGroup.add(kitchenLabel);
+
+const kitchenVentLabel = makeSectionLabel('VENT', '#ffb3b3');
+kitchenVentLabel.position.set(W / 2 + 12, 18.5, 16);
+kitchenVentLabel.scale.set(6, 2.5, 1);
+labelsGroup.add(kitchenVentLabel);
+
+const leftFrontLabel = makeSectionLabel('SIDE WINDOW 2F', '#7fd4ff');
+leftFrontLabel.position.set(-W / 2 - 12, 15, 12.5);
+leftFrontLabel.scale.set(10, 3.5, 1);
+labelsGroup.add(leftFrontLabel);
+
+const canopyLabel = makeSectionLabel('CANOPY', '#c8bfa8');
+canopyLabel.position.set(-W / 2 - 12, 20, 12.5);
+canopyLabel.scale.set(6, 2.5, 1);
+labelsGroup.add(canopyLabel);
+
+const railLabel = makeSectionLabel('RAILING · 3 FT STEEL', '#aab8c8');
+railLabel.position.set(14.5, 15, -5);
+railLabel.scale.set(11, 4, 1);
+labelsGroup.add(railLabel);
+
+const pathWinLabel = makeSectionLabel('1F SLIDING · 9 FT', '#7fd4ff');
+pathWinLabel.position.set(-14, 6, 15);
+pathWinLabel.scale.set(11, 4, 1);
+labelsGroup.add(pathWinLabel);
+
+const stripWinLabel = makeSectionLabel('1F STRIP · 3 FT', '#c8bfa8');
+stripWinLabel.position.set(15, 8.7, 15.5);
+stripWinLabel.scale.set(9, 3.5, 1);
+labelsGroup.add(stripWinLabel);
+
+const crWin1FLabel = makeSectionLabel('CR WINDOW 1F', '#ffb3b3');
+crWin1FLabel.position.set(CR_CX, 6, -22);
+crWin1FLabel.scale.set(9, 3.5, 1);
+labelsGroup.add(crWin1FLabel);
+
+const crWin2FLabel = makeSectionLabel('CR WINDOW 2F', '#ffb3b3');
+crWin2FLabel.position.set(CR_CX, 15.5, -22);
+crWin2FLabel.scale.set(9, 3.5, 1);
+labelsGroup.add(crWin2FLabel);
+
+/* Extension label */
+const extLabel = makeSectionLabel('GLASS EXTENSION · 4 FT', '#9bffb0');
+extLabel.position.set(EXT_CX, 16, EXT_Z_BACK - 1.5);
+extLabel.scale.set(13, 4, 1);
+labelsGroup.add(extLabel);
+
+/* Room numbers */
+const roomNumbers = [
+  { n: 1, x: -7.6, z: -1.25  },
+  { n: 3, x: -7.6, z: -13.75 },
+  { n: 4, x:  2.0, z: -13.75 }
+];
+roomNumbers.forEach(r => {
+  const lbl = makeNumberLabel(r.n);
+  lbl.position.set(r.x, 15, r.z);
+  labelsGroup.add(lbl);
+});
+
+/* 1F entry door — LIKOD → FRONT (centered on louvered 1F window) */
+const frontEntryLabel = makeSectionLabel('PINTO · LIKOD→FRONT', '#9bffb0');
+frontEntryLabel.position.set(-3.485, 9.5, DIV_Z + 1.8);
+frontEntryLabel.scale.set(12, 4, 1);
+labelsGroup.add(frontEntryLabel);
+
+/* =========================================================
+   1F WHOLE COMFORT ROOM (east of iwall1F, under pasilyo)
+   Enter at z=-5 facing east:
+   • ahead  → SINK + MIRROR (east wall)
+   • right  → BATHTUB      (north, opposite stairs)
+   • left   → TOILET       (south, existing CR)
+   ========================================================= */
+
+const matCRTile     = new THREE.MeshStandardMaterial({ color: 0xE4EAEE, roughness: 0.20, metalness: 0.05 });
+const matCRPorc     = new THREE.MeshStandardMaterial({ color: 0xFAFAF7, roughness: 0.10, metalness: 0.02 });
+const matCRChrome   = new THREE.MeshStandardMaterial({ color: 0xC8CDD3, roughness: 0.15, metalness: 0.92 });
+const matMirrorSurf = new THREE.MeshStandardMaterial({ color: 0x9DB8CD, roughness: 0.02, metalness: 0.98 });
+const matWaterBlue  = new THREE.MeshStandardMaterial({
+  color: 0x7FB6D4, roughness: 0.10, metalness: 0.20,
+  transparent: true, opacity: 0.72
+});
+
+/* ---- Tile floor overlay (covers CR area only) ---- */
+const crTile = new THREE.Mesh(
+  new THREE.BoxGeometry(4.5, 0.06, 24.6),
+  matCRTile
+);
+crTile.position.set(9.07, 0.03, -7.5);
+crTile.receiveShadow = true;
+house.add(crTile);
+
+/* ---- SINK + VANITY + MIRROR (center/east wall) ---- */
+function buildCRSinkAndMirror() {
+  const g = new THREE.Group();
+
+  const V_BACK_X = 11.4;
+  const V_DEPTH  = 1.8;
+  const V_FRONT_X = V_BACK_X - V_DEPTH;
+  const V_Z      = -5;
+  const V_W_Z    = 4.5;
+  const V_H      = 2.9;
+
+  // Cabinet body
+  const cab = new THREE.Mesh(
+    new THREE.BoxGeometry(V_DEPTH, V_H, V_W_Z),
+    matCabinet
+  );
+  cab.position.set(V_BACK_X - V_DEPTH/2, V_H/2, V_Z);
+  cab.castShadow = true;
+  cab.receiveShadow = true;
+  g.add(cab);
+
+  // Doors + handles
+  const nD = 2, gap = 0.06;
+  const dL = (V_W_Z - gap*(nD+1)) / nD;
+  for (let i = 0; i < nD; i++) {
+    const zc = V_Z - V_W_Z/2 + gap + dL/2 + i*(dL + gap);
+    const door = new THREE.Mesh(
+      new THREE.BoxGeometry(0.05, V_H - 0.3, dL),
+      matCabinet
+    );
+    door.position.set(V_FRONT_X - 0.025, V_H/2, zc);
+    door.castShadow = true;
+    g.add(door);
+    const handle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, 0.08, 0.4),
+      matSteelAccent
+    );
+    handle.position.set(V_FRONT_X - 0.06, V_H - 0.4, zc);
+    g.add(handle);
+  }
+
+  // Countertop
+  const top = new THREE.Mesh(
+    new THREE.BoxGeometry(V_DEPTH + 0.15, 0.15, V_W_Z + 0.15),
+    matCounter
+  );
+  top.position.set(V_BACK_X - V_DEPTH/2 - 0.075, V_H + 0.075, V_Z);
+  top.castShadow = true;
+  g.add(top);
+
+  // Sink basin
+  const basin = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 0.45, 1.8),
+    matCRPorc
+  );
+  basin.position.set(V_BACK_X - 0.9, V_H - 0.15, V_Z);
+  basin.castShadow = true;
+  g.add(basin);
+
+  const rim = new THREE.Mesh(
+    new THREE.BoxGeometry(1.6, 0.05, 2.0),
+    matCRPorc
+  );
+  rim.position.set(V_BACK_X - 0.9, V_H + 0.025, V_Z);
+  g.add(rim);
+
+  // Faucet (against east wall)
+  const fBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.10, 0.10, 0.15, 12),
+    matCRChrome
+  );
+  fBase.position.set(V_BACK_X - 0.15, V_H + 0.075, V_Z);
+  g.add(fBase);
+
+  const fBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.055, 0.65, 12),
+    matCRChrome
+  );
+  fBody.position.set(V_BACK_X - 0.15, V_H + 0.4, V_Z);
+  fBody.castShadow = true;
+  g.add(fBody);
+
+  const fSpout = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.045, 0.55, 12),
+    matCRChrome
+  );
+  fSpout.rotation.z = Math.PI/2;
+  fSpout.position.set(V_BACK_X - 0.45, V_H + 0.72, V_Z);
+  fSpout.castShadow = true;
+  g.add(fSpout);
+
+  // Mirror above sink
+  const mFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 3.4, 3.6),
+    matFrame
+  );
+  mFrame.position.set(V_BACK_X + 0.04, 4.85, V_Z);
+  mFrame.castShadow = true;
+  g.add(mFrame);
+
+  const mGlass = new THREE.Mesh(
+    new THREE.BoxGeometry(0.05, 3.2, 3.4),
+    matMirrorSurf
+  );
+  mGlass.position.set(V_BACK_X - 0.03, 4.85, V_Z);
+  g.add(mGlass);
+
+  return g;
+}
+
+/* ---- BATHTUB (right side / north — opposite the stairs) ---- */
+function buildCRBathtub() {
+  const g = new THREE.Group();
+
+  const BT_X = 9.6;
+  const BT_Z = 1.0;
+  const BT_W_X = 3.0;
+  const BT_L_Z = 5.0;
+  const BT_H   = 1.9;
+
+  const outer = new THREE.Mesh(
+    new THREE.BoxGeometry(BT_W_X, BT_H, BT_L_Z),
+    matCRPorc
+  );
+  outer.position.set(BT_X, BT_H/2, BT_Z);
+  outer.castShadow = true;
+  outer.receiveShadow = true;
+  g.add(outer);
+
+  const inner = new THREE.Mesh(
+    new THREE.BoxGeometry(BT_W_X - 0.5, 0.35, BT_L_Z - 0.5),
+    matWaterBlue
+  );
+  inner.position.set(BT_X, BT_H - 0.35, BT_Z);
+  g.add(inner);
+
+  // Faucet at north end
+  const fBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.10, 0.10, 0.12, 12),
+    matCRChrome
+  );
+  fBase.position.set(BT_X, BT_H + 0.06, BT_Z + BT_L_Z/2 - 0.35);
+  g.add(fBase);
+
+  const fBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.055, 0.55, 12),
+    matCRChrome
+  );
+  fBody.position.set(BT_X, BT_H + 0.3, BT_Z + BT_L_Z/2 - 0.35);
+  fBody.castShadow = true;
+  g.add(fBody);
+
+  const fSpout = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.045, 0.45, 12),
+    matCRChrome
+  );
+  fSpout.rotation.x = Math.PI/2;
+  fSpout.position.set(BT_X, BT_H + 0.55, BT_Z + BT_L_Z/2 - 0.55);
+  fSpout.castShadow = true;
+  g.add(fSpout);
+
+  return g;
+}
+
+/* ---- TOILET (left side / south — inside existing CR) ---- */
+function buildCRToilet() {
+  const g = new THREE.Group();
+
+  const T_X = 8.65;
+  const T_Z = -18.2;
+
+  const bowlBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.6, 0.55, 1.1, 20),
+    matCRPorc
+  );
+  bowlBase.position.set(T_X, 0.55, T_Z + 0.5);
+  bowlBase.castShadow = true;
+  bowlBase.receiveShadow = true;
+  g.add(bowlBase);
+
+  const seat = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.68, 0.68, 0.12, 20),
+    matCRPorc
+  );
+  seat.position.set(T_X, 1.16, T_Z + 0.5);
+  seat.castShadow = true;
+  g.add(seat);
+
+  const tank = new THREE.Mesh(
+    new THREE.BoxGeometry(1.3, 1.5, 0.55),
+    matCRPorc
+  );
+  tank.position.set(T_X, 1.25, T_Z - 0.55);
+  tank.castShadow = true;
+  g.add(tank);
+
+  const lid = new THREE.Mesh(
+    new THREE.BoxGeometry(1.35, 0.08, 0.6),
+    matCRPorc
+  );
+  lid.position.set(T_X, 2.04, T_Z - 0.55);
+  g.add(lid);
+
+  const flush = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.05, 0.06),
+    matCRChrome
+  );
+  flush.position.set(T_X + 0.6, 1.9, T_Z - 0.55);
+  g.add(flush);
+
+  return g;
+}
+
+house.add(buildCRSinkAndMirror());
+house.add(buildCRBathtub());
+house.add(buildCRToilet());
+
+/* =========================================================
+   CR 1F — UNAHAN, KANANG SULOK (katabi ng divider at kanang pader)
+   Loob: x 6.6 → 12.0 (5.4 ft) · z 5.2 → 8.8 (3.6 ft, pinaikli ng 20%) · hanggang 2F slab
+   Pinto: sa HARAP na mukha (south wall, nakaharap sa sala/kusina)
+          x = 8.0 · 2.5 ft ang lapad
+   Bintana: frosted casement sa kanang pader (z ≈ 7.5, mataas)
+   ========================================================= */
+{
+  const g = new THREE.Group();
+
+  const westWall = makeWall(4.0, F2_Y, TI, [], matCR);                  // x = 6.4, z 5.2 → 9.2
+  westWall.rotation.y = Math.PI / 2;
+  westWall.position.set(6.4, 0, 7.2);
+  g.add(westWall);
+  const southWall = makeWall(5.8, F2_Y, TI,                               // z = 10.0, x 6.2 → 12.0
+    [{ x: 8.0 - 9.1, y: 0.02, w: 2.5, h: 7.0, door: true }], matCR);
+  southWall.position.set(9.1, 0, 9.0);
+  g.add(southWall);
+
+  const box = (w, h, d, x, y, z, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+    return m;
+  };
+
+  /* Hawakan ng pinto (magkabilang mukha) */
+  box(0.30, 0.08, 0.10, 8.95, 3.4, 9.13, matCRChrome);
+  box(0.30, 0.08, 0.10, 8.95, 3.4, 8.87, matCRChrome);
+
+  /* Tile sa sahig */
+  box(5.4, 0.04, 3.6, 9.3, 0.02, 7.0, matCRTile).castShadow = false;
+
+  /* Toilet — nakasandal sa north wall (divider), nakaharap sa pinto */
+  const TX = 9.6, TZ_TANK = 5.5, TZ_BOWL = 6.55;
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.55, 1.1, 20), matCRPorc);
+  bowl.position.set(TX, 0.59, TZ_BOWL); bowl.castShadow = true; g.add(bowl);
+  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.12, 20), matCRPorc);
+  seat.position.set(TX, 1.2, TZ_BOWL); g.add(seat);
+  box(1.3, 1.5, 0.55, TX, 1.29, TZ_TANK, matCRPorc);
+  box(1.35, 0.08, 0.6, TX, 2.08, TZ_TANK, matCRPorc);
+  box(0.28, 0.05, 0.06, TX + 0.6, 1.94, TZ_TANK + 0.3, matCRChrome);
+
+  /* Lababo + vanity + salamin (west wall) */
+  box(1.3, 2.6, 1.8, 7.25, 1.3, 6.9, matCabinet);
+  box(1.4, 0.08, 1.9, 7.25, 2.64, 6.9, matCounter);
+  box(0.9, 0.12, 1.1, 7.25, 2.72, 6.9, matCRPorc);
+  const fct = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 10), matCRChrome);
+  fct.position.set(6.95, 3.0, 6.9); g.add(fct);
+  const spt = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.4, 10), matCRChrome);
+  spt.rotation.z = Math.PI / 2; spt.position.set(7.12, 3.25, 6.9); g.add(spt);
+  box(0.05, 2.2, 1.7, 6.64, 4.0, 6.9, matMirrorSurf);
+
+  /* Shower (timog-silangang sulok, silangan ng pinto) */
+  box(1.3, 0.12, 0.1, 11.35, 0.1, 7.7, matCRTile);                        // curb
+  box(0.05, 6.3, 1.1, 10.7, 3.15, 8.25, matGlass);                         // glass screen
+  const sPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 10), matCRChrome);
+  sPipe.position.set(11.92, 6.2, 8.3); g.add(sPipe);
+  const sArm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 10), matCRChrome);
+  sArm.rotation.z = Math.PI / 2; sArm.position.set(11.67, 6.75, 8.3); g.add(sArm);
+  const sHead = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 20), matCRChrome);
+  sHead.position.set(11.4, 6.72, 8.3); g.add(sHead);
+
+  house.add(g);
+
+  const crfLabel = makeSectionLabel('CR 1F · UNAHAN', '#aab8c8');
+  crfLabel.position.set(9.0, 13, 7.0);
+  crfLabel.scale.set(11, 3.5, 1);
+  labelsGroup.add(crfLabel);
+}
+
+/* ---- Labels ---- */
+const sinkLabel = makeSectionLabel('SINK + MIRROR', '#aab8c8');
+sinkLabel.position.set(9.5, 7.5, -5);
+sinkLabel.scale.set(9, 3.5, 1);
+labelsGroup.add(sinkLabel);
+
+const bathtubLabel = makeSectionLabel('BATHTUB', '#7fd4ff');
+bathtubLabel.position.set(9.6, 4.5, 1);
+bathtubLabel.scale.set(7, 3, 1);
+labelsGroup.add(bathtubLabel);
+
+const toiletLabel = makeSectionLabel('TOILET', '#ffb3b3');
+toiletLabel.position.set(8.65, 4.5, -18);
+toiletLabel.scale.set(7, 3, 1);
+labelsGroup.add(toiletLabel);
+
+const crComplexLabel = makeSectionLabel('COMFORT ROOM · 1F', '#9bffb0');
+crComplexLabel.position.set(9, 10.5, -7.5);
+crComplexLabel.scale.set(13, 4, 1);
+labelsGroup.add(crComplexLabel);
+
+const crDoorLabel = makeSectionLabel('PINTO · 1F CR', '#9bffb0');
+crDoorLabel.position.set(6.8, 8.5, -3.0);
+crDoorLabel.scale.set(8, 3, 1);
+labelsGroup.add(crDoorLabel);
+
+/* =========================================================
+   LIGHTING SYSTEM
+   Purpose-based design:
+   • Ambient (general fill)  — cove, pendants, chandelier
+   • Task (specific work)    — under-cabinet, vanity, hood, recessed
+   • Accent (design)         — sconces, corner pins, railing pins
+   • Safety (stairs, hallways)
+   Color temps: 2700K warm / 3000K neutral / 4000K cool
+   ========================================================= */
+
+/* ---------- MATERIALS ---------- */
+const matLightWarm = new THREE.MeshStandardMaterial({
+  color: 0xfff4e0, emissive: 0xffeebb, emissiveIntensity: 2.5, roughness: 0.30
+});
+const matLightCool = new THREE.MeshStandardMaterial({
+  color: 0xeef4ff, emissive: 0xddeeff, emissiveIntensity: 2.2, roughness: 0.30
+});
+const matLightGlow = new THREE.MeshStandardMaterial({
+  color: 0xfff8e0, emissive: 0xffeebb, emissiveIntensity: 1.8,
+  transparent: true, opacity: 0.65, roughness: 0.40
+});
+const matCoveStrip = new THREE.MeshStandardMaterial({
+  color: 0xfff0d0, emissive: 0xffdd99, emissiveIntensity: 1.5, roughness: 0.40
+});
+const matCrystal = new THREE.MeshStandardMaterial({
+  color: 0xfff8f0, emissive: 0xffeebb, emissiveIntensity: 1.2,
+  transparent: true, opacity: 0.85, roughness: 0.05, metalness: 0.30
+});
+
+/* ---------- HELPERS ---------- */
+function addPinFixture(x, y, z, mat = matLightWarm, r = 0.32) {
+  const disc = new THREE.Mesh(
+    new THREE.CylinderGeometry(r, r, 0.12, 20),
+    mat
+  );
+  disc.position.set(x, y, z);
+  house.add(disc);
+  return disc;
+}
+
+function addRealLight(x, y, z, color = 0xffeebb, intensity = 0.7, range = 12) {
+  const light = new THREE.PointLight(color, intensity, range, 2);
+  light.position.set(x, y, z);
+  light.castShadow = false;
+  house.add(light);
+  return light;
+}
+
+function addCoveRing(x1, x2, z1, z2, y) {
+  const t = 0.28, h = 0.15;
+  const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
+  [z1, z2].forEach(z => {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1, h, t), matCoveStrip);
+    s.position.set(cx, y, z);
+    house.add(s);
+  });
+  [x1, x2].forEach(x => {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(t, h, z2 - z1), matCoveStrip);
+    s.position.set(x, y, cz);
+    house.add(s);
+  });
+}
+
+function addStripLightZ(x, z1, z2, y, mat = matLightCool) {
+  const s = new THREE.Mesh(
+    new THREE.BoxGeometry(0.15, 0.06, z2 - z1),
+    mat
+  );
+  s.position.set(x, y, (z1 + z2) / 2);
+  house.add(s);
+  return s;
+}
+
+function addVanityLight(x, y, z, lenX, lenZ) {
+  const bar = new THREE.Mesh(
+    new THREE.BoxGeometry(lenX, 0.20, lenZ),
+    matLightCool
+  );
+  bar.position.set(x, y, z);
+  house.add(bar);
+  return bar;
+}
+
+function addSconce(x, y, z, isWarm = true) {
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.8, 0.4),
+    matSteelAccent
+  );
+  body.position.set(x, y, z);
+  house.add(body);
+
+  const glow = new THREE.Mesh(
+    new THREE.BoxGeometry(0.10, 0.60, 0.30),
+    isWarm ? matLightWarm : matLightCool
+  );
+  glow.position.set(x + (x > 0 ? -0.12 : 0.12), y, z);
+  house.add(glow);
+}
+
+function addExteriorLight(x, y, z, mat = matLightWarm) {
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(0.3, 0.5, 0.3),
+    mat
+  );
+  box.position.set(x, y, z);
+  house.add(box);
+}
+
+function addChandelier(x, mountY, z) {
+  const g = new THREE.Group();
+  g.position.set(x, mountY, z);
+
+  const mount = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.5, 0.5, 0.35, 20),
+    matSteelAccent
+  );
+  mount.position.y = -0.175;
+  g.add(mount);
+
+  const chain = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.05, 2.0, 8),
+    matSteelAccent
+  );
+  chain.position.y = -1.15;
+  g.add(chain);
+
+  const body = new THREE.Mesh(
+    new THREE.SphereGeometry(0.55, 20, 12),
+    matSteelAccent
+  );
+  body.position.y = -2.35;
+  g.add(body);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.7, 0.07, 10, 36),
+    matSteelAccent
+  );
+  ring.position.y = -2.35;
+  ring.rotation.x = Math.PI / 2;
+  g.add(ring);
+
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const cx = Math.cos(a) * 1.7;
+    const cz = Math.sin(a) * 1.7;
+
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 12, 10),
+      matLightGlow
+    );
+    bulb.position.set(cx, -2.35, cz);
+    g.add(bulb);
+
+    const crystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.14),
+      matCrystal
+    );
+    crystal.position.set(cx, -3.05, cz);
+    g.add(crystal);
+  }
+
+  const centerBulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.40, 16, 12),
+    matLightGlow
+  );
+  centerBulb.position.y = -2.35;
+  g.add(centerBulb);
+
+  house.add(g);
+  addRealLight(x, mountY - 2.5, z, 0xffeebb, 2.0, 22);
+}
+
+/* =========================================================
+   1) FOYER (SALA) — below Room 1, 1F [FIXED]
+      Cove ring + big center light + 4 corner pins
+      WHY: Cove ring defines the space (entrance arrival);
+           big center is the main anchor;
+           4 corners fill edges so no dark voids.
+   ========================================================= */
+const FOYER_X1 = -11.5, FOYER_X2 = -3.5;
+const FOYER_Z1 = -6.0,  FOYER_Z2 = 4.0;
+const FOYER_CX = (FOYER_X1 + FOYER_X2) / 2;
+const FOYER_CZ = (FOYER_Z1 + FOYER_Z2) / 2;
+const FOYER_CEIL = 9.7;
+
+addCoveRing(FOYER_X1 + 0.4, FOYER_X2 - 0.4,
+            FOYER_Z1 + 0.4, FOYER_Z2 - 0.4, FOYER_CEIL);
+
+const foyerCenter = new THREE.Mesh(
+  new THREE.SphereGeometry(0.9, 24, 14),
+  matLightGlow
+);
+foyerCenter.position.set(FOYER_CX, FOYER_CEIL - 0.5, FOYER_CZ);
+foyerCenter.scale.y = 0.55;
+house.add(foyerCenter);
+addRealLight(FOYER_CX, FOYER_CEIL - 1.0, FOYER_CZ, 0xffeebb, 1.5, 16);
+
+[[FOYER_X1 + 0.9, FOYER_Z1 + 0.9],
+ [FOYER_X2 - 0.9, FOYER_Z1 + 0.9],
+ [FOYER_X1 + 0.9, FOYER_Z2 - 0.9],
+ [FOYER_X2 - 0.9, FOYER_Z2 - 0.9]].forEach(([px, pz]) => {
+  addPinFixture(px, FOYER_CEIL, pz, matLightWarm, 0.30);
+});
+
+/* =========================================================
+   2) PASILYO 1F — below Room 4 [FIXED]
+      6 separated pinlights in 2×3 grid
+      WHY: Corridor between silid and CR — needs even,
+           non-directional light for nighttime wayfinding.
+           2 rows × 3 cols prevent "dark between" shadows.
+   ========================================================= */
+const PASILYO_CEIL = 9.7;
+[[-1.0, -16], [2.0, -16], [5.0, -16],
+ [-1.0, -11], [2.0, -11], [5.0, -11]].forEach(([px, pz]) => {
+  addPinFixture(px, PASILYO_CEIL, pz, matLightWarm, 0.30);
+});
+addRealLight(2, PASILYO_CEIL - 0.4, -13.5, 0xffeebb, 0.6, 20);
+
+/* =========================================================
+   3) CHANDELIER — 2F front dining [FIXED]
+      WHY: Dining table is the social focal point of 2F front.
+           Chandelier = visual centerpiece + concentrated warm
+           light that pulls people to the table. Crystal arms
+           catch light → sparkle at night → memorable dining.
+   ========================================================= */
+/* TINANGGAL MUNA ang chandelier fixture — ang ring (r=1.7) ay tumatama sa gitnang haligi.
+   Iniwan ang ilaw nito para hindi dumilim ang 2F front. Ibalik: i-uncomment ang addChandelier. */
+// addChandelier(-1.5, 20, 12.5);
+addRealLight(-1.5, 17.5, 12.5, 0xffeebb, 2.0, 22);
+
+/* ---- INFINITY (∞) CHANDELIER — sa ibabaw ng kitchen island (1F) ---- */
+{
+  const CX = 6.3, CZ = 13.45, CY = 7.9;
+  const matInf = new THREE.MeshStandardMaterial({
+    color: 0xfff4dc, emissive: 0xffe2a8, emissiveIntensity: 1.6, roughness: 0.3, metalness: 0.2
+  });
+  const matInfRod = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.4, metalness: 0.8 });
+  const lemn = (a, wScale) => {
+    const pts = [];
+    for (let i = 0; i < 160; i++) {
+      const t = (i / 160) * Math.PI * 2, d = 1 + Math.sin(t) ** 2;
+      pts.push(new THREE.Vector3(a * Math.sin(t) * Math.cos(t) / d * wScale * 2, 0, a * Math.cos(t) / d));
+    }
+    return new THREE.CatmullRomCurve3(pts, true);
+  };
+  const chand = new THREE.Group();
+  chand.position.set(CX, CY, CZ);
+  [[2.2, 0.55, 0.07], [1.7, 0.45, 0.045]].forEach(([a, w, r]) => {
+    const m = new THREE.Mesh(new THREE.TubeGeometry(lemn(a, w), 240, r, 8, true), matInf);
+    chand.add(m);
+  });
+  [[-1.2, 0.3], [1.2, -0.3], [-1.2, -0.3], [1.2, 0.3]].forEach(([dz, dx]) => {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 9.75 - CY, 6), matInfRod);
+    rod.position.set(dx, (9.75 - CY) / 2, dz);
+    chand.add(rod);
+  });
+  const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.08, 20), matInfRod);
+  canopy.position.set(0, 9.75 - CY - 0.04, 0);
+  chand.add(canopy);
+  house.add(chand);
+  addRealLight(CX, CY - 0.3, CZ, 0xffe2b0, 1.2, 14);
+}
+
+/* =========================================================
+   MY RECOMMENDATIONS
+   ========================================================= */
+
+/* ---- 4) SILID 1F (bedroom) — WHY: warm 2700K supports
+   sleep; pendant for dressing; sconces for reading in bed. ---- */
+addPinFixture(-7.6, 9.7, -13.75, matLightWarm, 0.55);
+addRealLight(-7.6, 9.3, -13.75, 0xffddbb, 0.8, 12);
+addSconce(-10.5, 5.0, -19.6);
+addSconce(-4.7,  5.0, -19.6);
+
+/* ---- 5) SILID 3 (2F bedroom) — same logic ---- */
+addPinFixture(-7.6, 19.7, -13.75, matLightWarm, 0.55);
+addRealLight(-7.6, 19.3, -13.75, 0xffddbb, 0.8, 12);
+addSconce(-10.5, 15.0, -19.6);
+addSconce(-4.7,  15.0, -19.6);
+
+/* ---- 6) SILID 4 (2F bedroom) — same logic ---- */
+addPinFixture(2.0, 19.7, -13.75, matLightWarm, 0.55);
+addRealLight(2.0, 19.3, -13.75, 0xffddbb, 0.8, 12);
+addSconce(0.0, 15.0, -19.6);
+addSconce(4.0, 15.0, -19.6);
+
+/* ---- 7) KITCHEN 1F — WHY: 4000K cool white for safe food
+   prep (better color accuracy for meat, veg). Under-cabinet
+   eliminates shadows on the work plane. Hood light directly
+   over stove. Recessed downlights = general fill. ---- */
+addStripLightZ(11.2, 11.95, 19.3, 6.23, matLightCool);   // under-cabinet (nasa ilalim mismo ng upper cabinets)
+addRealLight(9.0, 8.5, 14.0, 0xddeeff, 0.7, 12);
+
+/* ---- 8) KITCHEN 2F — replicate 1F ---- */
+addStripLightZ(10.35, 13.2, 17.4, 15.25, matLightCool);
+[8.0, 11.0, 14.0, 17.0].forEach(z => {
+  addPinFixture(10.5, 19.7, z, matLightCool, 0.28);
+});
+addPinFixture(11.25, 16.4, 14.5, matLightCool, 0.35);
+addRealLight(10.5, 18.5, 12.5, 0xddeeff, 0.7, 12);
+
+/* ---- 9) CR 1F — WHY: 3-zone task lighting:
+   sink = 4000K bright for grooming (face accuracy);
+   tub   = 2700K soft for relaxation;
+   toilet = dim for nighttime use. ---- */
+addVanityLight(11.4, 7.0, -5, 0.15, 3.4);
+addRealLight(10.8, 7.2, -5, 0xddeeff, 0.6, 8);
+addPinFixture(9.6, 9.7, 1.0, matLightWarm, 0.30);
+addPinFixture(8.65, 9.7, -18.2, matLightWarm, 0.28);
+
+/* ---- 10) CR 2F — smaller version ---- */
+addPinFixture(9.5, 19.7, -5, matLightCool, 0.28);
+addPinFixture(9.5, 19.7, -7.5, matLightCool, 0.28);
+addVanityLight(11.4, 17.0, -6.25, 0.15, 2.5);
+
+/* ---- 11) VESTIBULE 2F — small warm pin for transition ---- */
+addPinFixture(-4.75, 19.7, -6.25, matLightWarm, 0.25);
+
+/* ---- 12) PASILYO 2F — WHY: accent pins along railing =
+   step lighting for safety + drama along the corridor. ---- */
+[3, -2, -7, -12].forEach(z => {
+  addPinFixture(9.5, 19.7, z, matLightWarm, 0.22);
+});
+
+/* ---- 13) STAIRS — WHY: most accidents happen on stairs.
+   3-layer safety: riser strips (see each step), landing pins
+   (see the turn), overhead light (whole run visible). ---- */
+for (let i = 0; i < 12; i += 2) {
+  const z = 4.0 - (i + 0.5) * 0.6;
+  const y = 2.0 + (i + 1) * (8 / 12) - 0.35;
+  const s = new THREE.Mesh(
+    new THREE.BoxGeometry(0.05, 0.10, 0.5),
+    matLightWarm
+  );
+  s.position.set(STAIR_X1 + 0.05, y, z);
+  house.add(s);
+}
+addPinFixture((STAIR_X1 + STAIR_X2) / 2, 9.7, 5.5, matLightWarm, 0.35);
+addPinFixture((STAIR_X1 + STAIR_X2) / 2, 19.7, -4.8, matLightWarm, 0.30);
+addRealLight((STAIR_X1 + STAIR_X2) / 2, 6.5, 0, 0xffeebb, 0.6, 12);
+
+/* ---- 14) BACK EXTENSION — WHY: double-height glass space.
+   Warm downlights at 1F create ambient + reflect beautifully
+   off glass at night → adds drama. 3 pins = adequate, not
+   overkill for a 4ft-deep space. ---- */
+[EXT_CX - 4, EXT_CX, EXT_CX + 4].forEach(x => {
+  addPinFixture(x, 9.5, extMidZ, matLightWarm, 0.28);
+});
+
+/* ---- 15) EXTERIOR CANOPY DOWNLIGHTS — WHY: each canopy
+   over a window. Downlights = uniform facade at night +
+   keeps window security lights (burglars avoid lit windows). ---- */
+[
+  { x: -13.25, y: 17.8, z: 12.5 },
+  { x:  13.25, y: 16.8, z: 10   },
+  { x:  13.25, y: 18.0, z: 16   },
+  { x: -8,     y: 16.8, z: -20.5},
+  { x:  2,     y: 16.8, z: -20.5},
+  { x: -13.25, y: 18.8, z: -2   },
+  { x: -13.25, y: 18.3, z: -13  }
+].forEach(s => addPinFixture(s.x, s.y, s.z, matLightWarm, 0.20));
+
+/* ---- 16) EXTERIOR ENTRY LIGHTS — WHY: welcome + security
+   at the two doors. ---- */
+addExteriorLight(-13.25, 14.0, 12.5, matLightWarm);
+addExteriorLight(2.0, 7.0, -20.5, matLightWarm);
+
+/* =========================================================
+   UNAHAN (FRONT ZONE, z = 5 → 20) — BAGONG ILAW + WIRING MODE
+   ---------------------------------------------------------
+   • Ilaw: downlights 1F/2F + ilaw sa gitnang haligi (x=0, z=12.5)
+   • Kuryente: galing sa electric provider (poste) → KWH meter →
+     breaker panel sa KANAN-GITNA ng bahay (z ≈ 0, right wall)
+     → 6 circuits papunta sa unahan.
+   • Devices (panel, meter, outlets, switches) laging kita.
+     Wires, junction boxes, labels, legend = Wiring Mode lang.
+   • CONCEPTUAL VISUALIZATION LANG — hindi construction drawing.
+     Kailangan ng Licensed Electrical Engineer / RME (PEC) para
+     sa aktwal na load calc, wire/breaker sizing at inspeksyon.
+   ========================================================= */
+(() => {
+  /* ---------- A) MGA ILAW ---------- */
+  const PIN_Y1 = 9.7, PIN_Y2 = 19.7;
+  const ROWS = [8.5, 16.5];
+  const COLX = 0, COLZ = 12.5;
+
+  const fix1F = [], fix2F = [];
+  /* 1F — bawat ilaw may dahilan:
+     • pasukan (kaliwang pinto)      → 1 downlight
+     • daan papunta sa hagdan        → 1 downlight
+     • sofa (L-shape)                → 2 downlights sa ibabaw ng upuan
+     • gitna, tabi ng haligi         → 1 downlight (transition sala → kusina)
+     • island                        → infinity chandelier
+     • daanan sa pagitan ng island at counter → 2 downlights (task/ilaw ng lakaran)
+     • counter                       → under-cabinet strip (nasa ibaba)      */
+  fix1F.push(
+    { x: -6.5, z: 11.0,  bz: 11.0  },   // pasukan
+    { x: -3.0, z: 8.5,   bz: 8.5   },   // daan sa hagdan
+    { x: -6.5, z: 16.5,  bz: 16.5  },   // sofa
+    { x: -3.0, z: 16.5,  bz: 16.5  },   // sofa
+    { x:  3.0, z: 12.5,  bz: 12.5  },   // transition
+    { x:  6.3, z: 13.45, bz: 13.45 },   // infinity chandelier sa island
+    { x:  8.75, z: 11.8, bz: 11.8  },   // daanan sa kusina
+    { x:  8.75, z: 16.5, bz: 16.5  }    // daanan sa kusina
+  );
+  [-8.5, -4.5, 4.5, 7.5].forEach(x => ROWS.forEach(z => fix2F.push({ x, z, bz: z })));
+  fix2F.push({ x: 6.5, z: 12.5, bz: 12.5 }, { x: -6.5, z: 12.5, bz: 10.5 });
+
+  fix1F.forEach(f => addPinFixture(f.x, PIN_Y1, f.z, matLightWarm, 0.30));
+  fix2F.forEach(f => addPinFixture(f.x, PIN_Y2, f.z, matLightWarm, 0.30));
+
+  function addColumnLight(y) {
+    [-1, 1].forEach(s => {
+      const hous = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 0.36), matSteelAccent);
+      hous.position.set(COLX + s * 0.53, y, COLZ);
+      house.add(hous);
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.1, 0.26), matLightWarm);
+      glow.position.set(COLX + s * 0.585, y, COLZ);
+      house.add(glow);
+      addRealLight(COLX + s * 1.1, y + 0.5, COLZ, 0xffd9a0, 0.45, 8);
+    });
+  }
+  const COL_LIGHT_Y1 = 6.5, COL_LIGHT_Y2 = 16.5;
+  addColumnLight(COL_LIGHT_Y1);
+  addColumnLight(COL_LIGHT_Y2);
+
+  addRealLight(-4.75, 9.0, 15.5, 0xffe6c0, 0.9, 14);   // sala
+  addRealLight(-5.0, 9.0, 10.0, 0xffe6c0, 0.6, 12);    // pasukan / hagdan
+  addRealLight(-6.0, 18.6, 12.5, 0xffe6c0, 0.9, 16);
+  addRealLight( 5.5, 18.6, 12.5, 0xffe6c0, 0.9, 16);
+  addPinFixture(9.0, PIN_Y1, 7.6, matLightCool, 0.30);              // CR 1F (unahan)
+  addRealLight(9.0, 9.0, 7.5, 0xeaf2ff, 0.5, 8);        // CR 1F
+
+  /* ---------- B) KURYENTE ---------- */
+  const elecDevices = new THREE.Group();   // laging kita
+  const elecWires   = new THREE.Group();   // Wiring Mode lang
+  elecWires.visible = false;
+  house.add(elecDevices);
+  house.add(elecWires);
+
+  const WX = 12.1;                          // plane ng wires sa loob ng kanang pader
+  const CIR = {
+    C1: { label: 'C1 · 1F Ilaw (unahan)',     hex: 0xff9800, brk: '15A' },
+    C2: { label: 'C2 · 2F Ilaw (unahan)',     hex: 0xffeb3b, brk: '15A' },
+    C3: { label: 'C3 · 1F Outlets',           hex: 0x29b6f6, brk: '20A' },
+    C4: { label: 'C4 · 2F Outlets',           hex: 0x7986cb, brk: '20A' },
+    C5: { label: 'C5 · 1F Kusina (GFCI)',     hex: 0xef5350, brk: '20A' },
+    C6: { label: 'C6 · 2F Kusina (GFCI)',     hex: 0xec407a, brk: '20A' },
+    SV: { label: 'Service entrance (provider)', hex: 0xf5f5f5, brk: 'MAIN' },
+    GR: { label: 'Ground / earthing',         hex: 0x43a047, brk: 'GND' }
+  };
+
+  const mkWireMat = (c) => new THREE.MeshBasicMaterial({
+    color: c, depthTest: false, depthWrite: false, transparent: true, opacity: 0.95
+  });
+  Object.values(CIR).forEach(c => {
+    c.g = new THREE.Group();
+    elecWires.add(c.g);
+    c.mat   = mkWireMat(c.hex);
+    c.matSw = mkWireMat(new THREE.Color(c.hex).lerp(new THREE.Color(0xffffff), 0.55));
+    c.matMk = new THREE.MeshBasicMaterial({
+      color: c.hex, side: THREE.DoubleSide, depthTest: false, depthWrite: false,
+      transparent: true, opacity: 0.95
+    });
+  });
+
+  const _Y = new THREE.Vector3(0, 1, 0);
+  const _jointGeo = new THREE.SphereGeometry(1, 8, 6);
+  function wireSeg(parent, a, b, mat, r) {
+    const va = new THREE.Vector3(a[0], a[1], a[2]);
+    const vb = new THREE.Vector3(b[0], b[1], b[2]);
+    const dir = vb.clone().sub(va);
+    const len = dir.length();
+    if (len < 1e-4) return;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 6), mat);
+    m.position.copy(va).add(vb).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(_Y, dir.normalize());
+    m.renderOrder = 50;
+    parent.add(m);
+  }
+  function wireRun(parent, pts, mat, r) {
+    for (let i = 0; i < pts.length - 1; i++) wireSeg(parent, pts[i], pts[i + 1], mat, r);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const j = new THREE.Mesh(_jointGeo, mat);
+      j.scale.setScalar(r * 1.2);
+      j.position.set(pts[i][0], pts[i][1], pts[i][2]);
+      j.renderOrder = 50;
+      parent.add(j);
+    }
+  }
+  const run   = (ck, pts, r = 0.07) => wireRun(CIR[ck].g, pts, CIR[ck].mat, r);
+  const runSw = (ck, pts)           => wireRun(CIR[ck].g, pts, CIR[ck].matSw, 0.05);
+
+  function marker(ck, x, y, z, orient, r0 = 0.30, r1 = 0.42) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 24), CIR[ck].matMk);
+    if (orient === 'x') m.rotation.y = Math.PI / 2;
+    else if (orient === 'y') m.rotation.x = -Math.PI / 2;
+    m.position.set(x, y, z);
+    m.renderOrder = 60;
+    CIR[ck].g.add(m);
+  }
+  function junction(ck, p) {
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.42, 0.42),
+      new THREE.MeshBasicMaterial({ color: CIR[ck].hex, depthTest: false, depthWrite: false })
+    );
+    m.position.set(p[0], p[1], p[2]);
+    m.renderOrder = 55;
+    CIR[ck].g.add(m);
+  }
+
+  /* ----- Devices ----- */
+  const matPlate  = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.5 });
+  const matRocker = new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.5 });
+  const matSlot   = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6 });
+  const matGfci   = new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.5 });
+
+  function plate(parent, mat, w, h, t, x, y, z, axis, sign, lift = 0) {
+    const geo = axis === 'x' ? new THREE.BoxGeometry(t, h, w) : new THREE.BoxGeometry(w, h, t);
+    const m = new THREE.Mesh(geo, mat);
+    const off = sign * (lift + t / 2);
+    m.position.set(x + (axis === 'x' ? off : 0), y, z + (axis === 'z' ? off : 0));
+    parent.add(m);
+    return m;
+  }
+  function addOutlet(ck, x, y, z, axis, sign, gfci = false) {
+    plate(elecDevices, matPlate, 0.30, 0.48, 0.05, x, y, z, axis, sign);
+    [-0.11, 0.11].forEach(dy =>
+      plate(elecDevices, matSlot, 0.14, 0.15, 0.02, x, y + dy, z, axis, sign, 0.05));
+    if (gfci) plate(elecDevices, matGfci, 0.06, 0.06, 0.03, x, y, z, axis, sign, 0.07);
+    marker(ck, x + (axis === 'x' ? sign * 0.09 : 0), y, z + (axis === 'z' ? sign * 0.09 : 0), axis);
+  }
+  function addSwitch(ck, x, y, z, axis, sign) {
+    plate(elecDevices, matPlate,  0.28, 0.48, 0.05, x, y, z, axis, sign);
+    plate(elecDevices, matRocker, 0.13, 0.26, 0.03, x, y, z, axis, sign, 0.05);
+    marker(ck, x + (axis === 'x' ? sign * 0.09 : 0), y, z + (axis === 'z' ? sign * 0.09 : 0), axis);
+  }
+
+  /* --- Breaker panel sa HARAP NA PADER, KANANG SULOK (x ≈ 8.55) ---
+     Nasa ilalim ng mga strip window (y < 6.5) at hindi tinatamaan ang ref (x ≥ 9.8). */
+  const PXC = 8.55;                 // gitna ng panel sa x
+  const PZC = D / 2 - T - 0.125;    // loob ng harap na pader (z ≈ 19.375)
+  const matPanel = new THREE.MeshStandardMaterial({ color: 0x8d949b, roughness: 0.45, metalness: 0.5 });
+  const panelBody = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.5, 0.25), matPanel);
+  panelBody.position.set(PXC, 5.2, PZC);
+  elecDevices.add(panelBody);
+  const panelDoor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.86, 1.36, 0.03),
+    new THREE.MeshStandardMaterial({ color: 0xb9c0c6, roughness: 0.4, metalness: 0.4 })
+  );
+  panelDoor.position.set(PXC, 5.2, PZC - 0.14);
+  elecDevices.add(panelDoor);
+  const mainBrk = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.05), matSlot);
+  mainBrk.position.set(PXC, 5.85, PZC - 0.17);
+  elecDevices.add(mainBrk);
+  [['C6', -0.22, 5.55], ['C4', 0.22, 5.55], ['C2', -0.22, 5.2], ['C1', 0.22, 5.2],
+   ['C3', -0.22, 4.85], ['C5', 0.22, 4.85]].forEach(([ck, dx, y]) => {
+    const b = new THREE.Mesh(
+      new THREE.BoxGeometry(0.30, 0.22, 0.05),
+      new THREE.MeshStandardMaterial({ color: CIR[ck].hex, roughness: 0.5 })
+    );
+    b.position.set(PXC + dx, y, PZC - 0.17);
+    elecDevices.add(b);
+  });
+
+  /* --- KWH meter sa LABAS ng harap na pader, katapat ng panel --- */
+  const OUTZ = D / 2;               // panlabas na mukha ng harap na pader
+  const meterBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.8, 1.0, 0.35),
+    new THREE.MeshStandardMaterial({ color: 0x9aa3ab, roughness: 0.5, metalness: 0.4 })
+  );
+  meterBox.position.set(PXC, 5.2, OUTZ + 0.175);
+  elecDevices.add(meterBox);
+  const meterDial = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.28, 0.08, 20),
+    new THREE.MeshStandardMaterial({ color: 0xcfe8f5, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.8 })
+  );
+  meterDial.rotation.x = Math.PI / 2;
+  meterDial.position.set(PXC, 5.3, OUTZ + 0.39);
+  elecDevices.add(meterDial);
+
+  /* --- Switches (sa harap na bahagi ng divider, z = 5.2) --- */
+  addSwitch('C1', -1.75, 4.0, 5.2, 'z', 1);     // S1 · 1F downlights
+  addSwitch('C1', -1.40, 4.0, 5.2, 'z', 1);     // S2 · 1F ilaw sa haligi
+  addSwitch('C2',  0.82, 14.25, 5.2, 'z', 1);   // S3 · 2F downlights
+  addSwitch('C2',  1.17, 14.25, 5.2, 'z', 1);   // S4 · 2F ilaw sa haligi
+
+  /* --- Outlets --- */
+  const KX = 11.94;                              // harap ng backsplash ng kusina
+  // C3 · 1F convenience
+  addOutlet('C3',  0.5, 1.5, COLZ, 'x',  1);     // haligi, silangan
+  addOutlet('C3', -0.5, 1.5, COLZ, 'x', -1);     // haligi, kanluran
+  addOutlet('C3',  6.0, 1.5, 5.2,  'z',  1);     // divider malapit sa hagdan
+  addOutlet('C3',  7.5, 3.9, 19.5, 'z', -1);
+  addOutlet('C3',  0.4, 1.5, 19.5, 'z', -1);     // katabi ng dulo ng sofa (lamp / charger)     // harap na pader
+  // C5 · 1F kusina (GFCI)
+  [12.0, 14.15, 16.9].forEach(z => addOutlet('C5', KX, 3.8, z, 'x', -1, true));   // counter: tabi ng bintana at ng lababo (blender, rice cooker…)
+  addOutlet('C5', 7.52, 2.2, 14.5, 'x', 1, true);                                  // island (food prep / appliances)   // (inalis ang z=7.6 — nasa CR na)
+  // C4 · 2F convenience
+  addOutlet('C4',  0.5, 11.75, COLZ, 'x',  1);
+  addOutlet('C4', -0.5, 11.75, COLZ, 'x', -1);
+  addOutlet('C4',  6.0, 11.75, 5.2, 'z', 1);
+  addOutlet('C4', -6.0, 11.75, 5.2, 'z', 1);
+  // C6 · 2F kusina (GFCI) — iniwasan ang bintana (z 7→13)
+  [14.0, 16.6].forEach(z => addOutlet('C6', KX, 14.05, z, 'x', -1, true));
+  addOutlet('C6', KX, 11.75, 18.6, 'x', -1, true); // ref
+
+  /* ----- Markers sa bawat fixture ----- */
+  fix1F.forEach(f => marker('C1', f.x, PIN_Y1 - 0.08, f.z, 'y', 0.36, 0.48));
+  fix2F.forEach(f => marker('C2', f.x, PIN_Y2 - 0.08, f.z, 'y', 0.36, 0.48));
+  [[COL_LIGHT_Y1, 'C1'], [COL_LIGHT_Y2, 'C2']].forEach(([y, ck]) =>
+    [-1, 1].forEach(s => marker(ck, COLX + s * 0.64, y, COLZ, 'x', 0.45, 0.58)));
+
+  /* ----- WIRES ----- */
+  /* Mga riser sa harap na pader ay dumadaan sa pagitan ng mga strip window
+     (x 8.38 → 8.73) dahil hindi puwedeng dumaan ang conduit sa bintana.
+     Ang 2F ay may malaking bintana (x -9.5 → 9.5), kaya ang C2 ay umaakyat sa x = 10.2. */
+  const ZA = OUTZ - T + 0.12;     // 19.62  (loob ng pader, malapit sa loob na mukha)
+  const ZB = OUTZ - T + 0.38;     // 19.88  (loob ng pader, malapit sa labas)
+  const XR1 = PXC - 0.08, XR2 = PXC + 0.09;   // 8.47 / 8.64
+
+  // Service entrance: poste (labas) → mast → meter → panel
+  const POLE_X = 14.5, POLE_Z = 27.5;
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.3, 0.38, 26, 10),
+    new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 0.9 })
+  );
+  pole.position.set(POLE_X, 12.5, POLE_Z);
+  CIR.SV.g.add(pole);
+  const arm = new THREE.Mesh(
+    new THREE.BoxGeometry(5, 0.25, 0.25),
+    new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.9 })
+  );
+  arm.position.set(POLE_X, 23.8, POLE_Z);
+  CIR.SV.g.add(arm);
+  run('SV', [[PXC, 5.7, OUTZ + 0.45], [PXC, 9.6, OUTZ + 0.45]], 0.09);                                   // mast
+  run('SV', [[PXC, 9.6, OUTZ + 0.45], [11.6, 14.4, 24.0], [POLE_X, 21.5, POLE_Z]], 0.06);               // service drop
+  run('SV', [[PXC, 5.2, OUTZ + 0.2], [PXC, 5.2, PZC + 0.05]], 0.12);                                      // meter → panel
+
+  // Ground rod + earthing wire
+  const rod = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.08, 1.5, 10),
+    new THREE.MeshStandardMaterial({ color: 0x8a7a2a, roughness: 0.4, metalness: 0.8 })
+  );
+  rod.position.set(9.6, 0.25, OUTZ + 0.7);
+  elecDevices.add(rod);
+  run('GR', [[9.0, 4.5, PZC], [9.0, 4.5, ZA], [9.0, 0.5, ZA], [9.0, 0.5, OUTZ + 0.7], [9.6, 0.5, OUTZ + 0.7]], 0.06);
+
+  // C1 · 1F ilaw  (panel → trunk sa kisame, y = 9.8, x = 8.47)
+  const J1 = [XR1, 9.8, 5.8];
+  run('C1', [[XR1, 5.95, PZC], [XR1, 5.95, ZA], [XR1, 9.8, ZA], J1]);
+  fix1F.forEach(f => run('C1', [[XR1, 9.8, f.bz], [f.x, 9.8, f.bz], [f.x, 9.8, f.z], [f.x, PIN_Y1, f.z]], 0.05));
+  run('C1', [[XR1, 9.8, COLZ], [COLX, 9.8, COLZ], [COLX, COL_LIGHT_Y1, COLZ]], 0.05);
+  run('C1', [[-0.6, COL_LIGHT_Y1, COLZ], [0.6, COL_LIGHT_Y1, COLZ]], 0.05);
+  runSw('C1', [J1, [XR1, 9.9, 5.8], [-1.75, 9.9, 5.8], [-1.75, 9.9, 5.0], [-1.75, 4.24, 5.0]]);                    // S1
+  runSw('C1', [[XR1, 9.9, 5.8], [XR1, 9.95, 5.55], [-1.40, 9.95, 5.55], [-1.40, 9.95, 5.0], [-1.40, 4.24, 5.0]]);  // S2
+  junction('C1', J1);
+
+  // C2 · 2F ilaw  (panel → slab → riser x=10.2 → bubong y = 20.3 → trunk x = 9.0)
+  const J2 = [9.0, 20.3, 5.8];
+  run('C2', [[XR2, 5.95, PZC], [XR2, 5.95, ZA], [XR2, 9.95, ZA], [10.2, 9.95, ZA],
+             [10.2, 20.3, ZA], [9.0, 20.3, ZA], J2]);
+  fix2F.forEach(f => run('C2', [[9.0, 20.3, f.bz], [f.x, 20.3, f.bz], [f.x, 20.3, f.z], [f.x, PIN_Y2, f.z]], 0.05));
+  run('C2', [[9.0, 20.3, COLZ], [COLX, 20.3, COLZ], [COLX, COL_LIGHT_Y2, COLZ]], 0.05);
+  run('C2', [[-0.6, COL_LIGHT_Y2, COLZ], [0.6, COL_LIGHT_Y2, COLZ]], 0.05);
+  runSw('C2', [J2, [9.0, 20.4, 5.8], [0.82, 20.4, 5.8], [0.82, 20.4, 5.0], [0.82, 14.49, 5.0]]);                    // S3
+  runSw('C2', [[9.0, 20.4, 5.8], [9.0, 20.45, 5.55], [1.17, 20.45, 5.55], [1.17, 20.45, 5.0], [1.17, 14.49, 5.0]]);  // S4
+  junction('C2', J2);
+
+  // CR 1F (unahan): downlight (C1) + switch S5 sa harap na mukha ng CR + GFCI outlet (C3)
+  addSwitch('C1', 9.6, 4.0, 9.2, 'z', 1);                           // S5 · ilaw ng CR (katabi ng pinto)
+  marker('C1', 9.0, PIN_Y1 - 0.08, 7.6, 'y', 0.36, 0.48);
+  run('C1', [[XR1, 9.8, 7.6], [9.0, 9.8, 7.6], [9.0, PIN_Y1, 7.6]], 0.05);
+  runSw('C1', [J1, [XR1, 9.9, 5.8], [9.6, 9.9, 5.8], [9.6, 9.9, 9.0], [9.6, 4.24, 9.0]]);
+  addOutlet('C3', 6.6, 3.4, 8.4, 'x', 1, true);                      // CR GFCI (west wall)
+  run('C3', [[8.3, 0.25, 8.4], [6.4, 0.25, 8.4], [6.4, 3.4, 8.4]], 0.05);
+
+  // C3 · 1F outlets (sa sahig-slab, y = 0.25)
+  run('C3', [[8.3, 4.45, PZC], [8.3, 4.45, 19.7], [8.3, 0.25, 19.7], [8.3, 0.25, 6.0],
+             [COLX, 0.25, 6.0], [COLX, 0.25, COLZ], [COLX, 1.5, COLZ]]);
+  run('C3', [[-0.6, 1.5, COLZ], [0.6, 1.5, COLZ]], 0.05);
+  run('C3', [[6.0, 0.25, 6.0], [6.0, 0.25, 5.0], [6.0, 1.5, 5.0]], 0.05);
+  run('C3', [[8.3, 0.25, 19.7], [7.5, 0.25, 19.7], [7.5, 3.9, 19.7]], 0.05);
+  run('C3', [[7.5, 0.25, 19.7], [0.4, 0.25, 19.7], [0.4, 1.5, 19.7]], 0.05);
+
+  // C5 · 1F kusina (sa loob ng harap na pader papunta sa sulok, tapos sa kanang pader)
+  run('C5', [[8.8, 4.45, PZC], [8.8, 4.45, 19.75], [8.8, 3.8, 19.75], [WX, 3.8, 19.75], [WX, 3.8, 12.0]]);
+  run('C5', [[WX, 3.8, 14.15], [WX, 0.25, 14.15], [7.6, 0.25, 14.15], [7.6, 2.2, 14.5]], 0.05);   // sahig → island
+  run('C5', [[WX, 3.8, 18.6], [WX, 1.5, 18.6]], 0.05);
+
+  // C4 · 2F outlets (sa floor slab, y = 10.1)
+  run('C4', [[XR1, 5.95, PZC], [XR1, 5.95, ZB], [XR1, 10.1, ZB], [XR1, 10.1, 5.3], [-6.0, 10.1, 5.3]]);
+  run('C4', [[6.0, 10.1, 5.3], [6.0, 10.1, 5.0], [6.0, 11.75, 5.0]], 0.05);
+  run('C4', [[-6.0, 10.1, 5.3], [-6.0, 10.1, 5.0], [-6.0, 11.75, 5.0]], 0.05);
+  run('C4', [[COLX, 10.1, 5.3], [COLX, 10.1, COLZ], [COLX, 11.75, COLZ]], 0.05);
+  run('C4', [[-0.6, 11.75, COLZ], [0.6, 11.75, COLZ]], 0.05);
+
+  // C6 · 2F kusina
+  run('C6', [[XR2, 5.95, PZC], [XR2, 5.95, ZB], [XR2, 10.22, ZB], [WX, 10.22, ZB], [WX, 10.22, 14.0],
+             [WX, 14.05, 14.0], [WX, 14.05, 16.6]]);
+  run('C6', [[WX, 14.05, 16.6], [WX, 14.05, 18.6], [WX, 11.75, 18.6]], 0.05);
+
+  /* ----- Labels (Wiring Mode lang) ----- */
+  function elecLabel(text, color, x, y, z, w, h) {
+    const s = makeSectionLabel(text, color);
+    s.position.set(x, y, z);
+    s.scale.set(w, h, 1);
+    elecWires.add(s);
+  }
+  elecLabel('MAIN PANEL · 6 CKT', '#ffffff', PXC, 8.0, 17.0, 7.5, 2.5);
+  elecLabel('KWH METER', '#f5f5f5', PXC, 3.6, 22.4, 5, 1.7);
+  elecLabel('POSTE · SERVICE DROP', '#f5f5f5', POLE_X, 27.2, POLE_Z, 10, 3.3);
+  elecLabel('GROUND ROD', '#81c784', 11.6, 1.6, OUTZ + 1.4, 5, 1.7);
+  elecLabel('S1 · S2  (1F)', '#ffb74d', -1.6, 6.4, 6.4, 5.5, 1.8);
+  elecLabel('S3 · S4  (2F)', '#fff176', 1.0, 16.6, 6.4, 5.5, 1.8);
+  elecLabel('GFCI', '#ef9a9a', 10.6, 6.2, 7.6, 3, 1.0);
+
+  /* ----- Legend + Wiring Mode toggle ----- */
+  const legend = document.createElement('div');
+  legend.style.cssText =
+    'position:fixed;right:14px;bottom:54px;display:none;max-width:280px;' +
+    'font:12px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;color:#eef4ff;' +
+    'background:rgba(15,25,40,.88);backdrop-filter:blur(10px);padding:10px 12px;' +
+    'border-radius:12px;border:1px solid rgba(255,255,255,.15);' +
+    'box-shadow:0 10px 30px rgba(0,0,0,.35);user-select:none;z-index:5;';
+  legend.innerHTML = '<div style="font-weight:700;color:#ffd27f;margin-bottom:6px">⚡ Wiring Mode · Unahan</div>';
+  Object.entries(CIR).forEach(([k, c]) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:8px;cursor:pointer;padding:1px 0;';
+    row.title = 'I-click para itago/ipakita';
+    row.innerHTML =
+      `<span style="width:12px;height:12px;border-radius:3px;flex:none;background:#${c.hex.toString(16).padStart(6, '0')}"></span>` +
+      `<span style="flex:1">${c.label}</span><span style="opacity:.6">${c.brk}</span>`;
+    row.addEventListener('click', () => {
+      c.g.visible = !c.g.visible;
+      row.style.opacity = c.g.visible ? '1' : '.35';
+    });
+    legend.appendChild(row);
+  });
+  const note = document.createElement('div');
+  note.style.cssText = 'margin-top:8px;font-size:10.5px;color:#ffd27f;line-height:1.45;';
+  note.textContent = 'Solid = feeder/branch · Manipis na mapusyaw = switch leg. ' +
+    'Conceptual lang — kailangan ng licensed Electrical Engineer/RME (PEC) para sa tunay na disenyo.';
+  legend.appendChild(note);
+  document.body.appendChild(legend);
+
+  const xrayMats = [matExt, matInt, matCR, matRoof, matFloor, matParapet];
+  function setXray(on) {
+    xrayMats.forEach(m => {
+      m.transparent = on;
+      m.opacity = on ? 0.14 : 1;
+      m.depthWrite = !on;
+      m.needsUpdate = true;
+    });
+  }
+
+  const btnWiring = document.getElementById('btnWiring');
+  let wiringOn = false;
+  btnWiring.addEventListener('click', () => {
+    wiringOn = !wiringOn;
+    elecWires.visible = wiringOn;
+    legend.style.display = wiringOn ? 'block' : 'none';
+    setXray(wiringOn);
+    labelsGroup.visible = wiringOn ? false : labelsOn;
+    btnWiring.textContent = `Wiring Mode: ${wiringOn ? 'ON' : 'OFF'}`;
+    btnWiring.classList.toggle('off', !wiringOn);
+    btnWiring.blur();
+  });
+})();
+
+/* =========================================================
+   NEW LABELS
+   ========================================================= */
+const foyerNameLabel = makeSectionLabel('FOYER · SALA', '#ffd27f');
+foyerNameLabel.position.set(FOYER_CX, 13.5, FOYER_CZ);
+foyerNameLabel.scale.set(11, 3.5, 1);
+labelsGroup.add(foyerNameLabel);
+
+const coveLabel = makeSectionLabel('COVE + CENTER + 4 PINS', '#fff0a8');
+coveLabel.position.set(FOYER_CX, 11.5, FOYER_CZ + 6);
+coveLabel.scale.set(11, 3, 1);
+labelsGroup.add(coveLabel);
+
+const pasilyo1FLabel = makeSectionLabel('PASILYO 1F · 6 PINS', '#ffd27f');
+pasilyo1FLabel.position.set(2, 13, -13.5);
+pasilyo1FLabel.scale.set(11, 3.5, 1);
+labelsGroup.add(pasilyo1FLabel);
+
+/* (naka-off ang chandelier label habang tinanggal ang chandelier)
+const chandelierLabel = makeSectionLabel('CHANDELIER · DINING', '#ffeebb');
+chandelierLabel.position.set(-1.5, 22, 12.5);
+chandelierLabel.scale.set(11, 3.5, 1);
+labelsGroup.add(chandelierLabel);
+*/
+
+const lightLegendLabel = makeSectionLabel(
+  'LIGHTING · 2700K warm / 3000K neutral / 4000K cool',
+  '#c8bfa8'
+);
+lightLegendLabel.position.set(0, 32, 25);
+lightLegendLabel.scale.set(15, 4, 1);
+labelsGroup.add(lightLegendLabel);
+
+
+/* =========================================================
+   ROCKWELL-INSPIRED EXTERIOR STRIP LIGHTS
+   + ROOM 1 LIGHTS
+   + DAY/NIGHT TOGGLE
+   ========================================================= */
+
+/* ---------- WARM AMBER STRIP MATERIAL ---------- */
+const matStripWarm = new THREE.MeshStandardMaterial({
+  color: 0xffddaa,
+  emissive: 0xffaa44,
+  emissiveIntensity: 1.8,
+  roughness: 0.35,
+  metalness: 0.0
+});
+
+/* ---------- STRIP GROUP ---------- */
+const exteriorStrips = new THREE.Group();
+house.add(exteriorStrips);
+
+/* ---------- STRIP BUILDERS ---------- */
+function stripX(x1, x2, y, z, thick = 0.12) {
+  const s = new THREE.Mesh(
+    new THREE.BoxGeometry(Math.abs(x2 - x1), thick, thick),
+    matStripWarm
+  );
+  s.position.set((x1 + x2) / 2, y, z);
+  exteriorStrips.add(s);
+  return s;
+}
+function stripZ(z1, z2, y, x, thick = 0.12) {
+  const s = new THREE.Mesh(
+    new THREE.BoxGeometry(thick, thick, Math.abs(z2 - z1)),
+    matStripWarm
+  );
+  s.position.set(x, y, (z1 + z2) / 2);
+  exteriorStrips.add(s);
+  return s;
+}
+function stripY(y1, y2, x, z, thick = 0.14) {
+  const s = new THREE.Mesh(
+    new THREE.BoxGeometry(thick, Math.abs(y2 - y1), thick),
+    matStripWarm
+  );
+  s.position.set(x, (y1 + y2) / 2, z);
+  exteriorStrips.add(s);
+  return s;
+}
+function stripDiag(x1, z1, x2, z2, y, thick = 0.12) {
+  const dx = x2 - x1, dz = z2 - z1;
+  const len = Math.hypot(dx, dz);
+  const ang = Math.atan2(dx, dz);
+  const s = new THREE.Mesh(
+    new THREE.BoxGeometry(thick, thick, len),
+    matStripWarm
+  );
+  s.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
+  s.rotation.y = ang;
+  exteriorStrips.add(s);
+  return s;
+}
+
+/* ---------- PLACEMENT ---------- */
+const SO = 0.10;                       // strip outward offset
+const Y_GND   = 0.20;                  // ground plinth
+const Y_MID   = F2_Y + 0.15;           // 2F floor line (10.15)
+const Y_CROWN = H + PARAPET_H + 0.75;              // ABOVE parapet (23.75)
+const Y_EXT_TOP = H + 0.90;             // extension roof line
+const EXT_BACK = -D / 2 - 4;           // extension back (-24)
+
+// ===== GROUND PLINTH (full envelope — incl. extension) =====
+stripX(-W/2 - SO, W/2 + SO, Y_GND, D/2 + SO);
+stripZ(EXT_BACK - SO, D/2 + SO, Y_GND, -W/2 - SO);
+stripZ(DIV_Z, D/2 + SO, Y_GND, W/2 + SO);
+stripDiag(W/2 + SO, DIV_Z, BR_X + SO, -D/2, Y_GND);
+stripZ(EXT_BACK - SO, -D/2, Y_GND, BR_X + SO);
+stripX(-W/2 - SO, BR_X + SO, Y_GND, EXT_BACK - SO);
+
+// ===== MID FLOOR LINE (main house — glass ext has own mullion) =====
+stripX(-W/2 - SO, W/2 + SO, Y_MID, D/2 + SO);
+stripZ(-D/2, D/2 + SO, Y_MID, -W/2 - SO);
+stripZ(DIV_Z, D/2 + SO, Y_MID, W/2 + SO);
+stripDiag(W/2 + SO, DIV_Z, BR_X + SO, -D/2, Y_MID);
+stripX(-W/2 - SO, BR_X + SO, Y_MID, -D/2 - SO);
+
+// ===== CROWN — ABOVE PARAPET (main house) =====
+stripX(-W/2 - SO, W/2 + SO, Y_CROWN, D/2 + SO);
+stripZ(-D/2, D/2 + SO, Y_CROWN, -W/2 - SO);
+stripZ(DIV_Z, D/2 + SO, Y_CROWN, W/2 + SO);
+stripDiag(W/2 + SO, DIV_Z, BR_X + SO, -D/2, Y_CROWN);
+stripX(-W/2 - SO, BR_X + SO, Y_CROWN, -D/2 - SO);
+
+// ===== EXTENSION ROOF LINE (walang parapet) =====
+stripZ(EXT_BACK - SO, -D/2 - SO, Y_EXT_TOP, -W/2 - SO);
+stripZ(EXT_BACK - SO, -D/2 - SO, Y_EXT_TOP, BR_X + SO);
+stripX(-W/2 - SO, BR_X + SO, Y_EXT_TOP, EXT_BACK - SO);
+
+// ===== VERTICAL CORNER ACCENTS =====
+stripY(Y_GND, Y_CROWN, -W/2 - SO, D/2 + SO);
+stripY(Y_GND, Y_CROWN,  W/2 + SO, D/2 + SO);
+stripY(Y_GND, Y_EXT_TOP, -W/2 - SO, EXT_BACK - SO);
+stripY(Y_GND, Y_EXT_TOP,  BR_X + SO, EXT_BACK - SO);
+
+/* ---------- CANOPY UNDERLIGHTS ---------- */
+function canopyGlow(x, y, z, width, depth, axis) {
+  const w = axis === 'x' ? depth : width;
+  const d = axis === 'x' ? width : depth;
+  const s = new THREE.Mesh(
+    new THREE.BoxGeometry(w * 0.88, 0.05, d * 0.88),
+    matStripWarm
+  );
+  s.position.set(x, y - 0.20, z);
+  exteriorStrips.add(s);
+}
+
+canopyGlow(-13.25, 18.15, 12.5, 8.0, 1.5, 'x');
+canopyGlow( 13.25, 17.15, 10.0, 7.0, 1.5, 'x');
+canopyGlow( 13.25, 18.35, 16.0, 3.5, 1.2, 'x');
+canopyGlow( -8.0,  17.15, -20.75, 5.0, 1.5, 'z');
+canopyGlow(  2.0,  17.15, -20.75, 4.5, 1.5, 'z');
+canopyGlow(-13.25, 19.15, -2.0, 10.0, 1.5, 'x');
+canopyGlow(-13.25, 18.65, -13.0, 7.0, 1.5, 'x');
+
+/* =========================================================
+   ROOM 1 (2F, x=-7.6, z=-1.25) — MISSED PREVIOUSLY
+   Pendant + 2 sconces (same bedroom treatment)
+   ========================================================= */
+addPinFixture(-7.6, 19.7, -1.25, matLightWarm, 0.55);
+addRealLight(-7.6, 19.3, -1.25, 0xffddbb, 0.85, 14);
+addSconce(-10.5, 15.0, -6.5);
+addSconce(-4.7,  15.0, -6.5);
+
+/* =========================================================
+   DAY / NIGHT MODE
+   ========================================================= */
+let isNightMode = false;
+
+const hemiLight = (() => {
+  let h = null;
+  scene.traverse(o => { if (o.isHemisphereLight) h = o; });
+  return h;
+})();
+
+house.traverse(o => {
+  if (o.isPointLight) {
+    o.userData.baseIntensity = o.intensity;
+  }
+});
+
+function setDayNight(night) {
+  isNightMode = night;
+
+  const skyColor = night ? 0x040914 : 0x9ec9e8;
+  scene.background.setHex(skyColor);
+  scene.fog.color.setHex(skyColor);
+  scene.fog.near = night ? 250 : 200;
+  scene.fog.far  = night ? 700 : 520;
+
+  if (night) {
+    sun.intensity = 0.30;
+    sun.color.setHex(0x8899cc);
+    if (hemiLight) hemiLight.intensity = 0.15;
+    fill.intensity = 0.10;
+    matStripWarm.emissiveIntensity   = 5.5;
+    matLightWarm.emissiveIntensity   = 4.0;
+    matLightCool.emissiveIntensity   = 3.5;
+    matLightGlow.emissiveIntensity   = 3.0;
+    matCoveStrip.emissiveIntensity   = 2.8;
+    ground.material.color.setHex(0x1a2415);
+  } else {
+    sun.intensity = 2.4;
+    sun.color.setHex(0xfff4e0);
+    if (hemiLight) hemiLight.intensity = 1.0;
+    fill.intensity = 0.55;
+    matStripWarm.emissiveIntensity   = 1.8;
+    matLightWarm.emissiveIntensity   = 2.5;
+    matLightCool.emissiveIntensity   = 2.2;
+    matLightGlow.emissiveIntensity   = 1.8;
+    matCoveStrip.emissiveIntensity   = 1.5;
+    ground.material.color.setHex(0x7FA35A);
+  }
+
+  house.traverse(o => {
+    if (o.isPointLight && o.userData.baseIntensity !== undefined) {
+      o.intensity = o.userData.baseIntensity * (night ? 1.9 : 1.0);
+    }
+  });
+}
+
+const btnDayNight = document.getElementById('btnDayNight');
+btnDayNight.addEventListener('click', () => {
+  const next = !isNightMode;
+  setDayNight(next);
+  btnDayNight.textContent = `Mode: ${next ? 'NIGHT' : 'DAY'}`;
+  btnDayNight.classList.toggle('off', next);
+});
+
+/* ---------- LABELS ---------- */
+const rockwellLabel = makeSectionLabel('ROCKWELL STRIP LIGHTS', '#ffeebb');
+rockwellLabel.position.set(0, 26, 22);
+rockwellLabel.scale.set(13, 4, 1);
+labelsGroup.add(rockwellLabel);
+
+const room1Label = makeSectionLabel('ROOM 1 · PENDANT + SCONCES', '#ffd27f');
+room1Label.position.set(-7.6, 16, -1.25);
+room1Label.scale.set(11, 3.5, 1);
+labelsGroup.add(room1Label);
+
+/* =========================================================
+   UI TOGGLES
+   ========================================================= */
+const btnRoof   = document.getElementById('btnRoof');
+const btnFront  = document.getElementById('btnFront');
+const btnFloor2 = document.getElementById('btnFloor2');
+const btnLabels = document.getElementById('btnLabels');
+const btnSpin   = document.getElementById('btnSpin');
+
+let roofOn = true, frontOn = true, floor2On = true, labelsOn = false, spinOn = false;
+labelsGroup.visible = false;   // default: nakatago ang labels
+
+btnRoof.addEventListener('click', () => {
+  roofOn = !roofOn;
+  roof.visible = roofOn;
+  parapetGroup.visible = roofOn;
+  btnRoof.textContent = `Bubong: ${roofOn ? 'ON' : 'OFF'}`;
+  btnRoof.classList.toggle('off', !roofOn);
+});
+
+btnFront.addEventListener('click', () => {
+  frontOn = !frontOn;
+  frontGroup.visible = frontOn;
+  btnFront.textContent = `Harap na Pader: ${frontOn ? 'ON' : 'OFF'}`;
+  btnFront.classList.toggle('off', !frontOn);
+});
+
+btnFloor2.addEventListener('click', () => {
+  floor2On = !floor2On;
+  secondFloor.visible = floor2On;
+  btnFloor2.textContent = `Second Floor: ${floor2On ? 'ON' : 'OFF'}`;
+  btnFloor2.classList.toggle('off', !floor2On);
+});
+
+let doorsOn = false;
+btnDoors_init();
+function btnDoors_init() {
+  const b = document.getElementById('btnDoors');
+  b.addEventListener('click', () => {
+    doorsOn = !doorsOn;
+    DOOR_MESHES.forEach(m => { m.visible = doorsOn; });
+    b.textContent = `Doors: ${doorsOn ? 'ON' : 'OFF'}`;
+    b.classList.toggle('off', !doorsOn);
+  });
+}
+
+btnLabels.addEventListener('click', () => {
+  labelsOn = !labelsOn;
+  labelsGroup.visible = labelsOn;
+  btnLabels.textContent = `Labels: ${labelsOn ? 'ON' : 'OFF'}`;
+  btnLabels.classList.toggle('off', !labelsOn);
+});
+
+btnSpin.addEventListener('click', () => {
+  spinOn = !spinOn;
+  btnSpin.textContent = `Iikot: ${spinOn ? 'ON' : 'OFF'}`;
+  btnSpin.classList.toggle('off', !spinOn);
+});
+
+
+/* =========================================================
+   BAGONG TOGGLE: STRIP LIGHTS + WALK MODE (first person)
+   ========================================================= */
+const btnStrip = document.getElementById('btnStrip');
+let stripOn = true;
+
+btnStrip.addEventListener('click', () => {
+  stripOn = !stripOn;
+  exteriorStrips.visible = stripOn;
+  btnStrip.textContent = `Strip Lights: ${stripOn ? 'ON' : 'OFF'}`;
+  btnStrip.classList.toggle('off', !stripOn);
+  btnStrip.blur();
+});
+
+/* ---------- FIRST-PERSON WALK / RUN ---------- */
+const btnWalk = document.getElementById('btnWalk');
+const hintEl  = document.getElementById('hint');
+const DEFAULT_HINT = hintEl.textContent;
+
+let walkOn = false;
+let walkLookDrag = false;
+let walkYaw = 0, walkPitch = 0;
+
+const walkKeys   = Object.create(null);
+const WALK_EYE   = 5.5;
+const WALK_SPEED = 10;
+const RUN_SPEED  = 22;
+const WALK_SPAWN = new THREE.Vector3(-9, WALK_EYE, 27);
+
+let savedCamPos    = null;
+let savedCamQuat   = null;
+let savedCamTarget = null;
+
+const WALK_FOV = 85, ORBIT_FOV = 45;
+function enterWalkMode(noLock) {
+  if (!savedCamPos) {
+    savedCamPos    = camera.position.clone();
+    savedCamQuat   = camera.quaternion.clone();
+    savedCamTarget = controls.target.clone();
+  }
+  controls.enabled = false;
+  camera.fov = WALK_FOV; camera.updateProjectionMatrix();   // mas malawak na view
+
+  camera.rotation.order = 'YXZ';
+  camera.position.copy(WALK_SPAWN);
+  camera.lookAt(0, 7, 0);
+
+  const eu = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+  walkYaw   = eu.y;
+  walkPitch = eu.x;
+
+  walkOn = true;
+  document.body.classList.add('walking');
+  btnWalk.textContent = 'Walk Mode: ON';
+  hintEl.textContent = 'WASD = lakad · Shift = takbo · Space/C = taas/baba · Drag = tingin · Esc = bitawan mouse';
+
+  if (!noLock) {   // sa walkthrough: walang pointer-lock, para hindi mapatigil ang tour ng kahit anong galaw ng mouse
+    const p = renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
+    if (p && p.catch) p.catch(() => {});
+  }
+}
+
+function exitWalkMode() {
+  wtReset();
+  walkOn = false;
+  document.body.classList.remove('walking', 'wt');
+  btnWalk.textContent = 'Walk Mode: OFF';
+  hintEl.textContent = DEFAULT_HINT;
+
+  if (document.pointerLockElement) document.exitPointerLock();
+
+  if (savedCamPos) {
+    camera.position.copy(savedCamPos);
+    camera.quaternion.copy(savedCamQuat);
+    controls.target.copy(savedCamTarget);
+    savedCamPos = null;
+  }
+  camera.rotation.order = 'XYZ';
+  camera.fov = ORBIT_FOV; camera.updateProjectionMatrix();
+  controls.enabled = true;
+  controls.update();
+}
+
+window.addEventListener('wheel', e => {
+  if (!walkOn) return;
+  camera.fov = Math.min(110, Math.max(55, camera.fov + Math.sign(e.deltaY) * 4));
+  camera.updateProjectionMatrix();
+}, { passive: true });
+
+btnWalk.addEventListener('click', () => {
+  if (walkOn) exitWalkMode(); else enterWalkMode();
+  btnWalk.blur();
+});
+
+window.addEventListener('keydown', e => {
+  if (!walkOn) return;
+  walkKeys[e.code] = true;
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+});
+window.addEventListener('keyup', e => { walkKeys[e.code] = false; });
+window.addEventListener('blur', () => { for (const k in walkKeys) walkKeys[k] = false; });
+
+const walkCanvas = renderer.domElement;
+walkCanvas.addEventListener('mousedown', e => {
+  if (walkOn && e.button === 0) walkLookDrag = true;
+});
+window.addEventListener('mouseup', () => { walkLookDrag = false; });
+walkCanvas.addEventListener('mousemove', e => {
+  if (!walkOn) return;
+  const locked = document.pointerLockElement === walkCanvas;
+  if (!locked && !walkLookDrag) return;
+  if (typeof tourOn !== 'undefined' && tourOn && (e.movementX || e.movementY)) stopTour();
+  walkYaw   -= e.movementX * 0.0024;
+  walkPitch -= e.movementY * 0.0024;
+  walkPitch = Math.max(-1.35, Math.min(1.35, walkPitch));
+});
+
+/* ---------- TOUCH: tingin (drag) + joystick + taas/baba ---------- */
+walkCanvas.style.touchAction = 'none';
+let lookId = null, lookX = 0, lookY = 0;
+walkCanvas.addEventListener('pointerdown', e => {
+  if (!walkOn || e.pointerType === 'mouse') return;
+  lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY;
+  try { walkCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+});
+walkCanvas.addEventListener('pointermove', e => {
+  if (e.pointerId !== lookId || !walkOn) return;
+  if (typeof tourOn !== 'undefined' && tourOn) stopTour();
+  walkYaw   -= (e.clientX - lookX) * 0.005;
+  walkPitch -= (e.clientY - lookY) * 0.005;
+  walkPitch = Math.max(-1.35, Math.min(1.35, walkPitch));
+  lookX = e.clientX; lookY = e.clientY;
+});
+['pointerup', 'pointercancel'].forEach(t => walkCanvas.addEventListener(t, e => { if (e.pointerId === lookId) lookId = null; }));
+
+/* D-pad: sa walkthrough = lakad (taas/baba) + liko (kaliwa/kanan); sa labas = ikot/tilt ng view */
+const dpad = { up: false, down: false, left: false, right: false };
+document.querySelectorAll('#dpad button').forEach(b => {
+  const d = b.dataset.d;
+  const press = e => {
+    e.preventDefault(); dpad[d] = true; b.classList.add('held');
+    try { b.setPointerCapture(e.pointerId); } catch (_) {}
+    if (d === 'up') walkKeys['KeyW'] = true;
+    if (d === 'down') walkKeys['KeyS'] = true;
+  };
+  const release = () => {
+    dpad[d] = false; b.classList.remove('held');
+    if (d === 'up') walkKeys['KeyW'] = false;
+    if (d === 'down') walkKeys['KeyS'] = false;
+  };
+  b.addEventListener('pointerdown', press);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, release));
+});
+const _orbSph = new THREE.Spherical(), _orbOff = new THREE.Vector3();
+function orbitNudge(dt) {
+  const dx = (dpad.right ? 1 : 0) - (dpad.left ? 1 : 0);
+  const dy = (dpad.down ? 1 : 0) - (dpad.up ? 1 : 0);
+  if (!dx && !dy) return;
+  _orbOff.copy(camera.position).sub(controls.target);
+  _orbSph.setFromVector3(_orbOff);
+  _orbSph.theta += dx * 1.2 * dt;
+  _orbSph.phi = Math.max(0.12, Math.min(Math.PI / 2 - 0.02, _orbSph.phi + dy * 0.9 * dt));
+  camera.position.copy(controls.target).add(_orbOff.setFromSpherical(_orbSph));
+}
+
+function updateWalk(dt) {
+  if (dpad.left || dpad.right) {
+    if (typeof tourOn !== 'undefined' && tourOn) stopTour();
+    walkYaw += ((dpad.left ? 1 : 0) - (dpad.right ? 1 : 0)) * 1.6 * dt;
+  }
+  camera.rotation.set(walkPitch, walkYaw, 0, 'YXZ');
+  if (wtOn) { updateWalkthrough(dt); return; }   // Walkthrough: may banggaan + auto tour
+
+  const run = walkKeys['ShiftLeft'] || walkKeys['ShiftRight'];
+  const spd = (run ? RUN_SPEED : WALK_SPEED) * dt;
+
+  const fx = -Math.sin(walkYaw), fz = -Math.cos(walkYaw);
+  const rx =  Math.cos(walkYaw), rz = -Math.sin(walkYaw);
+
+  let mx = 0, mz = 0;
+  if (walkKeys['KeyW'] || walkKeys['ArrowUp'])    { mx += fx; mz += fz; }
+  if (walkKeys['KeyS'] || walkKeys['ArrowDown'])  { mx -= fx; mz -= fz; }
+  if (walkKeys['KeyD'] || walkKeys['ArrowRight']) { mx += rx; mz += rz; }
+  if (walkKeys['KeyA'] || walkKeys['ArrowLeft'])  { mx -= rx; mz -= rz; }
+
+  const len = Math.hypot(mx, mz);
+  if (len > 1e-4) {
+    camera.position.x += (mx / len) * spd;
+    camera.position.z += (mz / len) * spd;
+  }
+
+  if (walkKeys['Space']) camera.position.y += spd * 0.9;
+  if (walkKeys['KeyC'])  camera.position.y -= spd * 0.9;
+
+  camera.position.x = Math.max(-120, Math.min(120, camera.position.x));
+  camera.position.y = Math.max(1.0,  Math.min(38,  camera.position.y));
+  camera.position.z = Math.max(-120, Math.min(120, camera.position.z));
+}
+
+
+
+/* =========================================================
+   WALKTHROUGH (live, may banggaan) + AUTO TOUR
+   ---------------------------------------------------------
+   • Simula: path walk sa KALIWA ng unahan, sa labas ng pinto ng
+     divider (x = -10.6, z = 5) — nakaharap sa pinto.
+   • Manual: WASD / Shift / drag-tingin. Hindi tumatagos sa pader,
+     sa pinto ka lang dadaan. Sumusunod sa sahig, hagdan at 2F.
+   • Auto Tour: kusang lalakad papasok → sala (unahan) → hagdan → 2F.
+     P = pause · pindutin ang WASD para kunin ang kontrol.
+   ========================================================= */
+let wtOn = false, tourOn = false, tourPaused = false;
+let wtFeet = 0;
+const WT_R = 0.45, WT_EYE = 5.5, WT_STEP = 0.95;
+const WT_START = [-10.6, 12.0];          // sa labas ng pinto, sa path walk
+const btnWalkthrough = document.getElementById('btnWalkthrough');
+const btnTour        = document.getElementById('btnTour');
+
+/* ---------- Mga pader (segment + kapal) ---------- */
+const WT_WALLS = [];
+function wtSeg(x1, z1, x2, z2, half, y0, y1) { WT_WALLS.push({ x1, z1, x2, z2, half, y0, y1 }); }
+function wtSplit(a, b, gaps, emit) {
+  const cuts = gaps.map(([c, w]) => [c - w / 2, c + w / 2]).sort((p, q) => p[0] - q[0]);
+  let cur = a;
+  cuts.forEach(([g0, g1]) => { if (g0 > cur) emit(cur, g0); cur = Math.max(cur, g1); });
+  if (cur < b) emit(cur, b);
+}
+const wtH = (zc, xa, xb, half, y0, y1, gaps = []) =>
+  wtSplit(xa, xb, gaps, (p, q) => wtSeg(p, zc, q, zc, half, y0, y1));
+const wtV = (xc, za, zb, half, y0, y1, gaps = []) =>
+  wtSplit(za, zb, gaps, (p, q) => wtSeg(xc, p, xc, q, half, y0, y1));
+
+/* --- 1F (y 0 → 10) --- */
+wtH( D / 2 - T / 2, WALK_X, W / 2, T / 2, 0, F2_Y);                 // harap
+wtV( WALK_X + T / 2, DIV_Z, D / 2, T / 2, 0, F2_Y);                 // kaliwa (unahan)
+wtV(-W / 2 + T / 2, -D / 2, DIV_Z, T / 2, 0, F2_Y);                 // kaliwa (likod)
+wtH(-D / 2 + T / 2, -W / 2, BR_X, T / 2, 0, F2_Y, [[2, 3.5]]);      // likod + pinto
+wtV( W / 2 - T / 2, DIV_Z, D / 2, T / 2, 0, F2_Y);                  // kanan (unahan)
+wtSeg(W / 2 - T / 2, DIV_Z, BR_X - T / 2, -D / 2, T / 2, 0, F2_Y);  // kanan (anggulo)
+wtH(DIV_Z, -12.2, 12.2, TI / 2, 0, F2_Y, [[-10.6, 3], [-3.485, 3]]); // divider + 2 pinto
+wtV(IWALL_CX, -D / 2, DIV_Z, TI / 2, 0, F2_Y, [[-5, 3]]);
+wtH(CR_Z, IWALL_X, CR_INNER_X, TI / 2, 0, F2_Y, [[CR_CX, 2.5]]);    // CR 1F
+wtH(-7.5, -W / 2, -2.75, TI / 2, 0, F2_Y);                          // silid 1F
+wtV(-2.75, -D / 2, -7.5, TI / 2, 0, F2_Y);
+/* --- 2F (y 10 → 20) --- */
+wtH( D / 2 - T / 2, -W / 2, W / 2, T / 2, F2_Y, H);
+wtV(-W / 2 + T / 2, -D / 2, D / 2, T / 2, F2_Y, H);
+wtH(-D / 2 + T / 2, -W / 2, BR_X, T / 2, F2_Y, H);
+wtV( W / 2 - T / 2, DIV_Z, D / 2, T / 2, F2_Y, H);
+wtSeg(W / 2 - T / 2, DIV_Z, BR_X - T / 2, -D / 2, T / 2, F2_Y, H);  // gilid ng pasilyo
+wtH(DIV_Z, -12.2, 12.2, TI / 2, F2_Y, H, [[10.4, 2.2]]);   // 2F divider + pinto papuntang unahan (tabi ng hagdan sa rooftop)
+wtH(-7.5, -W / 2, 7.0, TI / 2, F2_Y, H, [[-4.75, 3], [-0.5, 3], [2.5, 2.5]]);
+wtV(-2.75, -5, 5, TI / 2, F2_Y, H);
+wtV(-2.75, -D / 2, -7.5, TI / 2, F2_Y, H);
+wtV(VEST_X1, VEST_Z1, VEST_Z2, TI / 2, F2_Y, H);
+wtH(VEST_Z2, VEST_X1, VEST_X2, TI / 2, F2_Y, H, [[VEST_CX, 3]]);
+wtV(IWALL_CX, -D / 2, DIV_Z, TI / 2, F2_Y, H, [[-5, 3]]);
+wtH(CR_Z, IWALL_X, CR_INNER_X, TI / 2, F2_Y, H, [[CR_CX, 2.5]]);
+/* --- Haligi, kusina, sofa, rehas ng hagdan --- */
+wtSeg(0, 12.5, 0, 12.5, 0.5, 0, H);                                 // gitnang haligi
+wtSeg(COL_X, COL_Z, COL_X, COL_Z, 0.5, 0, F2_Y);                    // haligi sa kanto
+wtSeg(11, 9.25, 11, 19.6, 1.0, 0, 6.0);                             // kusina 1F (L) · hanay sa pader
+wtSeg(6.6, 18.5, 10.0, 18.5, 1.0, 0, 3.2);
+wtSeg(6.4, 11.3, 6.4, 15.6, 1.3, 0, 3.2);                           // kusina 1F · island                          // kusina 1F (L) · paa/table sa tapat ng CR
+wtV(6.4, DIV_Z + 0.2, 9.2, TI / 2, 0, F2_Y);                        // CR 1F · west wall
+wtH(9.0, 6.2, 12.0, TI / 2, 0, F2_Y, [[8.0, 2.5]]);                 // CR 1F · south wall + pinto
+wtSeg(7.25, 6.0, 7.25, 7.8, 0.65, 0, 3);                             // vanity
+wtSeg(9.6, 5.5, 9.6, 6.6, 0.6, 0, 2.2);                              // toilet
+wtSeg(11, 6.5, 11, 19.6, 1.0, F2_Y, F2_Y + 6.3);                    // kusina 2F
+wtSeg(-7.1, 15, -7.1, 19.5, 1.4, 0, 3);                             // sofa (kaliwang braso)
+wtSeg(-8.5, 18.1, -0.37, 18.1, 1.4, 0, 3);                          // sofa (harap na braso)
+wtSeg(STAIR_X1 - 0.05, L_MAIN_Z1, STAIR_X1 - 0.05, L_MAIN_Z0, 0.05, 6.6, 16);  // rehas ng hagdan (aktibo lang kapag nasa hagdan — bukas ang ilalim)
+
+/* ---------- Sahig, hagdan ---------- */
+const WT_SLAB_Y = F2_Y + 0.25;
+function wtInSlab(x, z) {
+  if (x < -12.2 || x > 12.2 || z < -19.7 || z > 19.7) return false;
+  if (x > STAIR_X1 - 0.1 && x < STAIR_X2 + 0.1 && z > STAIR_Z_BACK && z < STAIR_Z_FRONT) return false;
+  return true;
+}
+function wtStairTops(x, z, feet = 0) {                       // mga "solid" na hagdan (humaharang kapag mataas)
+  const tops = [];
+  if (z > L_BOT_Z_CENTER - L_BOT_DEPTH / 2 && z < L_BOT_Z_CENTER + L_BOT_DEPTH / 2) {
+    for (let i = 0; i < L_BOT_N; i++) {
+      if (x > L_BOT_X_START + i * L_BOT_STEP_RUN && x < L_BOT_X_START + (i + 1) * L_BOT_STEP_RUN)
+        tops.push((i + 1) * L_BOT_STEP_RISE);
+    }
+  }
+  const sx1 = STAIR_X1 - 0.1, sx2 = STAIR_X2 + 0.1;
+  if (x > sx1 && x < sx2) {
+    if (z > L_LAND_Z_N && z < L_LAND_Z_S) tops.push(L_LAND_Y);
+    for (let i = 0; i < L_MAIN_N; i++) {
+      if (z > L_MAIN_Z0 - (i + 1) * L_MAIN_STEP_RUN && z < L_MAIN_Z0 - i * L_MAIN_STEP_RUN) {
+        const soffit = L_LINE(z) - L_SLAB_T;                       // ilalim ng lutang na hagdan
+        if (soffit >= feet + WT_EYE + 0.8) continue;               // sapat ang taas — pwedeng dumaan sa ilalim
+        tops.push(L_LAND_Y + (i + 1) * L_MAIN_STEP_RISE);
+      }
+    }
+  }
+  return tops;
+}
+function wtFloorAt(x, z, feet) {
+  const lim = feet + WT_STEP;
+  let best = 0;
+  wtStairTops(x, z, feet).forEach(t => { if (t <= lim && t > best) best = t; });
+  if (x > STAIR_X1 - 0.1 && x < L2_LAND_X1 && z > L2_LAND_Z_N && z < L2_LAND_Z_S && F2_Y <= lim && F2_Y > best) best = F2_Y;
+  if (wtInSlab(x, z) && WT_SLAB_Y <= lim && WT_SLAB_Y > best) best = WT_SLAB_Y;
+  return best;
+}
+const wtStairBlocked = (x, z, feet) => wtStairTops(x, z, feet).some(t => t > feet + WT_STEP);
+
+/* ---------- Galaw na may banggaan ---------- */
+function wtMove(dx, dz) {
+  const p = camera.position;
+  let nx = p.x + dx, nz = p.z + dz;
+  if (wtStairBlocked(nx, nz, wtFeet)) {
+    if (!wtStairBlocked(nx, p.z, wtFeet)) nz = p.z;
+    else if (!wtStairBlocked(p.x, nz, wtFeet)) nx = p.x;
+    else { nx = p.x; nz = p.z; }
+  }
+  for (let it = 0; it < 3; it++) {
+    for (const w of WT_WALLS) {
+      if (w.y0 > wtFeet + 6 || w.y1 < wtFeet + 0.3) continue;
+      const vx = w.x2 - w.x1, vz = w.z2 - w.z1, l2 = vx * vx + vz * vz;
+      let t = l2 > 0 ? ((nx - w.x1) * vx + (nz - w.z1) * vz) / l2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const cx = w.x1 + vx * t, cz = w.z1 + vz * t;
+      const ex = nx - cx, ez = nz - cz, d = Math.hypot(ex, ez), min = w.half + WT_R;
+      if (d < min) {
+        if (d < 1e-5) {
+          const L = Math.sqrt(l2) || 1;
+          nx = cx + (-vz / L) * min; nz = cz + (vx / L) * min;
+        } else { nx = cx + ex / d * min; nz = cz + ez / d * min; }
+      }
+    }
+  }
+  p.x = nx; p.z = nz;
+}
+
+/* ---------- HUD ---------- */
+function wtZone(x, z, feet) {
+  const up = feet > 6;
+  const outside = x < -12.6 || x > 12.8 || z > 20.2 || z < -20.2;
+  if (outside) return 'Labas ng bahay';
+  if (!up && z > DIV_Z && x < WALK_X) return 'Path walk · kaliwa ng unahan';
+  if (z > DIV_Z) return up ? '2F · Unahan' : '1F · Sala / Kusina (unahan)';
+  if (x > 6.8) return z < CR_Z ? (up ? '2F · CR' : '1F · CR') : (up ? '2F · Pasilyo' : '1F · Pasilyo');
+  if (x < -2.75 && z < -7.5) return up ? '2F · Silid' : '1F · Silid';
+  if (x > STAIR_X1 - 0.1 && x < L2_LAND_X1 && z > L2_LAND_Z_N && z < L2_LAND_Z_S + 7.8) return 'Hagdan';
+  return up ? '2F · Likod' : '1F · Foyer';
+}
+let wtLastHud = '';
+function wtHud(text) {
+  if (text !== wtLastHud) { hintEl.textContent = text; wtLastHud = text; }
+}
+
+/* ---------- Auto Tour ---------- */
+const TOUR_SPEED = 3.8;   // dahan-dahan, parang naglalakad lang
+const TOUR = [
+  { go: [-10.6, 6.4], say: 'Path walk → pinto papasok' },
+  { go: [-10.6, 2.5], say: 'Papasok sa Foyer' },
+  { look: [-5, 6, -3], t: 2.2, say: 'Foyer at hagdan' },
+  { go: [-3.485, 2.5], say: 'Papunta sa pinto ng unahan' },
+  { go: [-3.485, 7.5], say: 'Pasok sa unahan (1F)' },
+  { go: [-3.0, 11.0] },
+  { look: [0, 6.5, 12.5], t: 2.2, say: 'Gitnang haligi · ilaw sa haligi · outlets' },
+  { go: [-1.8, 9.4], say: 'Iikot sa haligi (para hindi matakpan ang kusina)' },
+  { go: [1.9, 9.4] },
+  { go: [3.0, 12.5] },
+  { go: [4.0, 13.0], say: 'Kusina 1F' },
+  { look: [11, 4.5, 10.8], t: 2.4, say: 'Kusina · kalan at hood' },
+  { look: [11.5, 4.8, 13.1], t: 2.4, say: 'Kusina · patayong bintana' },
+  { look: [11, 3.5, 15.5], t: 2.4, say: 'Kusina · lababo at GFCI outlets' },
+  { look: [6.3, 6.5, 13.45], t: 2.4, say: 'Island + infinity chandelier' },
+  { look: [8.55, 5.2, 19.4], t: 2.8, say: 'Breaker panel (kanang sulok ng unahan)' },
+  { go: [-3.485, 7.0] },
+  { go: [-3.485, 2.5], say: 'Balik sa Foyer' },
+  { go: [0.5, 1.2] },
+  { go: [2.0, -4.8], say: 'Sa tabi ng hagdan papunta sa pinto' },
+  { go: [6.0, -5.0], say: 'Papasok sa pinto sa ilalim ng hagdan' },
+  { go: [9.0, -5.0] },
+  { look: [9.5, 4.5, -8.5], t: 2.2, say: 'Loob ng silid sa likod ng hagdan' },
+  { look: [9.5, 4.5, -1.5], t: 2.2, say: 'Loob ng silid' },
+  { go: [2.0, -5.0], say: 'Labas ng pinto' },
+  { go: [0.5, 1.2] },
+  { go: [0.5, 2.5] },
+  { go: [0.5, 4.3] },
+  { go: [5.0, 4.3], say: 'Paakyat sa hagdan' },
+  { go: [5.0, -4.8], say: 'Hagdan → 2F' },
+  { look: [-4, 14, -3], t: 1.8, say: '2F · likod' },
+  { go: [6.0, -5.0], say: 'Sa pinto sa tabi ng hagdan papuntang rooftop' },
+  { go: [10.4, -5.0] },
+  { go: [10.4, 3.5], say: 'Pasilyo papunta sa unahan' },
+  { go: [10.4, 5.9], say: 'Pasok sa unahan (2F)' },
+  { go: [8.5, 7.5] },
+  { look: [0, 16.5, 12.5], t: 2.6, say: '2F unahan · gitnang haligi at ilaw' },
+  { look: [-10, 14, 12], t: 2.2, say: '2F unahan · bakante' },
+  { go: [3.0, 9.4], say: 'Iikot sa haligi (para hindi matakpan ang kusina)' },
+  { go: [3.0, 12.5] },
+  { go: [4.5, 13.0], say: 'Kusina 2F' },
+  { look: [11, 14, 14], t: 2.6, say: 'Kusina 2F' }
+];
+let tourIdx = 0, tourT = 0, tourStuck = 0, tourSay = '', tourDone = false;
+const angDiff = (a, b) => ((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+
+function setTourButtons() {
+  btnWalkthrough.textContent = `Walkthrough: ${wtOn ? 'ON' : 'OFF'}`;
+  btnWalkthrough.classList.toggle('off', !wtOn);
+  btnTour.textContent = `Auto Tour: ${tourOn ? (tourPaused ? 'PAUSED' : 'ON') : 'OFF'}`;
+  btnTour.classList.toggle('off', !tourOn);
+  btnTour.dataset.icon = (tourOn && !tourPaused) ? '⏸' : '▶';
+  btnTour.title = tourOn ? (tourPaused ? 'Ituloy ang walkthrough' : 'I-pause ang walkthrough') : 'Ituloy ang walkthrough';
+}
+function startTour() { tourDone = false; tourIdx = 0; tourT = 0; tourStuck = 0; tourOn = true; tourPaused = false; setTourButtons(); }
+/* Ituloy mula sa kinatatayuan (hindi bumabalik sa labas): hanapin ang pinakamalapit na waypoint sa kasalukuyang sahig */
+function resumeTour() {
+  if (tourDone || tourIdx >= TOUR.length) { startWalkthrough(true); return; }
+  const idx2F = TOUR.findIndex(s => s.say === 'Hagdan → 2F');
+  const up = wtFeet > 5, p = camera.position;
+  let best = -1, bd = 1e9;
+  TOUR.forEach((s, i) => {
+    if (!s.go || ((i >= idx2F) !== up)) return;
+    const d = Math.hypot(s.go[0] - p.x, s.go[1] - p.z);
+    if (d < bd) { bd = d; best = i; }
+  });
+  if (best < 0) { startWalkthrough(true); return; }
+  tourIdx = best; tourT = 0; tourStuck = 0; tourOn = true; tourPaused = false; wtLastHud = ''; setTourButtons();
+}
+function stopTour() { tourOn = false; tourPaused = false; wtLastHud = ''; setTourButtons(); }
+let wtHidLabels = false;
+function wtReset() {
+  if (wtOn && wtHidLabels) { labelsGroup.visible = labelsOn; wtHidLabels = false; }
+  wtOn = false; tourOn = false; tourPaused = false; wtLastHud = '';
+  if (btnWalkthrough) setTourButtons();
+}
+
+function updateTour(dt) {
+  const s = TOUR[tourIdx];
+  if (!s) { tourDone = true; stopTour(); return; }
+  if (s.say) tourSay = s.say;
+  const p = camera.position;
+  let tYaw = walkYaw, tPitch = 0;
+  if (s.go) {
+    const dx = s.go[0] - p.x, dz = s.go[1] - p.z, dist = Math.hypot(dx, dz);
+    if (dist < 0.25) { tourIdx++; tourStuck = 0; return; }
+    const step = Math.min(dist, TOUR_SPEED * dt);
+    const bx = p.x, bz = p.z;
+    wtMove(dx / dist * step, dz / dist * step);
+    tourStuck = Math.hypot(p.x - bx, p.z - bz) < step * 0.3 ? tourStuck + dt : 0;
+    if (tourStuck > 1.2) { p.x = s.go[0]; p.z = s.go[1]; tourIdx++; tourStuck = 0; }
+    tYaw = Math.atan2(-dx, -dz);
+  } else if (s.look) {
+    const dx = s.look[0] - p.x, dz = s.look[2] - p.z;
+    tYaw = Math.atan2(-dx, -dz);
+    tPitch = Math.atan2(s.look[1] - (wtFeet + WT_EYE), Math.hypot(dx, dz));
+    tourT += dt;
+    if (tourT >= s.t) { tourIdx++; tourT = 0; }
+  }
+  const k = 1 - Math.exp(-5 * dt);
+  walkYaw   += -angDiff(walkYaw, tYaw) * k;
+  walkPitch += (Math.max(-1.0, Math.min(1.0, tPitch)) - walkPitch) * k;
+}
+
+function updateWalkthrough(dt) {
+  const run = walkKeys['ShiftLeft'] || walkKeys['ShiftRight'];
+  const spd = (run ? RUN_SPEED : WALK_SPEED) * 0.45 * dt;   // bilis ng lakad sa walkthrough (≈4.5 ft/s)
+  const fx = -Math.sin(walkYaw), fz = -Math.cos(walkYaw);
+  const rx =  Math.cos(walkYaw), rz = -Math.sin(walkYaw);
+  let mx = 0, mz = 0;
+  if (walkKeys['KeyW'] || walkKeys['ArrowUp'])    { mx += fx; mz += fz; }
+  if (walkKeys['KeyS'] || walkKeys['ArrowDown'])  { mx -= fx; mz -= fz; }
+  if (walkKeys['KeyD'] || walkKeys['ArrowRight']) { mx += rx; mz += rz; }
+  if (walkKeys['KeyA'] || walkKeys['ArrowLeft'])  { mx -= rx; mz -= rz; }
+  const len = Math.hypot(mx, mz);
+
+  if (tourOn && len > 1e-4) { stopTour(); }            // kinuha ng user ang kontrol
+  if (tourOn) { if (!tourPaused) updateTour(dt); }
+  else if (len > 1e-4) wtMove(mx / len * spd, mz / len * spd);
+
+  const p = camera.position;
+  const target = wtFloorAt(p.x, p.z, wtFeet);
+  wtFeet += (target - wtFeet) * Math.min(1, 14 * dt);
+  p.y = wtFeet + WT_EYE;
+  camera.rotation.set(walkPitch, walkYaw, 0, 'YXZ');
+
+  const zone = wtZone(p.x, p.z, wtFeet);
+  if (tourOn) {
+    wtHud(`🎬 Auto Tour · ${tourSay || zone}${tourPaused ? ' · NAKA-PAUSE' : ''} · P = pause · WASD = ikaw na ang kontrol`);
+  } else {
+    wtHud(`📍 ${zone} · WASD = lakad · Shift = takbo · Drag = tingin · Esc = bitawan mouse`);
+  }
+}
+
+function startWalkthrough(auto) {
+  if (!walkOn) enterWalkMode(true);
+  wtOn = true;
+  document.body.classList.add('wt');
+  if (labelsGroup.visible) { labelsGroup.visible = false; wtHidLabels = true; }   // linisin ang view
+  walkYaw = 0; walkPitch = -0.03;                      // nakaharap sa pinto (-z)
+  camera.position.set(WT_START[0], WT_EYE, WT_START[1]);
+  wtFeet = 0;
+  wtLastHud = '';
+  if (auto) startTour(); else { tourOn = false; tourPaused = false; setTourButtons(); }
+}
+
+btnWalkthrough.addEventListener('click', () => {
+  if (wtOn) exitWalkMode(); else startWalkthrough(true);   // auto-play agad; kapag gumalaw ang user, sa kanya na ang kontrol
+  btnWalkthrough.blur();
+});
+btnTour.addEventListener('click', () => {
+  if (tourOn) { tourPaused = !tourPaused; setTourButtons(); }    // ⏸ / ▶ habang tumatakbo
+  else if (wtOn) resumeTour();                                    // ▶ ituloy mula sa kinatatayuan
+  else startWalkthrough(true);
+  btnTour.blur();
+});
+window.addEventListener('keydown', e => {
+  if (wtOn && tourOn && e.code === 'KeyP') { tourPaused = !tourPaused; setTourButtons(); }
+});
+
+/* ROOFTOP POOL + LOUNGE + TILTED GLASS CANOPY + BENCH + GRASS */
+const RT_Y = H + 0.6;
+
+const matPoolBody  = new THREE.MeshStandardMaterial({ color: 0x2a97b8, roughness: 0.55 });
+const matPoolRing  = new THREE.MeshStandardMaterial({ color: 0x4fc3e0, roughness: 0.5 });
+const matPoolWater = new THREE.MeshPhysicalMaterial({
+  color: 0x3fb9e0, roughness: 0.05, metalness: 0.1,
+  transparent: true, opacity: 0.78
+});
+const matLoungePad   = new THREE.MeshStandardMaterial({ color: 0xf5f0e6, roughness: 0.7 });
+const matLoungeFrame = new THREE.MeshStandardMaterial({ color: 0x8a7355, roughness: 0.6, metalness: 0.2 });
+const matTintedRoof  = new THREE.MeshPhysicalMaterial({
+  color: 0x5a7a92, roughness: 0.08, metalness: 0.15,
+  transparent: true, opacity: 0.55,
+  clearcoat: 1.0, clearcoatRoughness: 0.05
+});
+const matCanopyPost = new THREE.MeshStandardMaterial({ color: 0x2e2e2e, roughness: 0.35, metalness: 0.8 });
+const matBenchWood  = new THREE.MeshStandardMaterial({ color: 0xa88a5e, roughness: 0.7 });
+const matBenchFrame = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.4, metalness: 0.85 });
+const matGrass      = new THREE.MeshStandardMaterial({ color: 0x5a8a3e, roughness: 0.95 });
+const matGrassDark  = new THREE.MeshStandardMaterial({ color: 0x4a7a32, roughness: 0.95 });
+const matGrassTuft  = new THREE.MeshStandardMaterial({ color: 0x6ba845, roughness: 0.9 });
+
+/* ---------- Fake Grass Floor ---------- */
+const GRASS_X1 = -13, GRASS_X2 = 7;
+const GRASS_Z1 = -14, GRASS_Z2 = 1.5;
+const grassGroup = new THREE.Group();
+const grassPlane = new THREE.Mesh(
+  new THREE.BoxGeometry(GRASS_X2 - GRASS_X1, 0.10, GRASS_Z2 - GRASS_Z1),
+  matGrass
+);
+grassPlane.position.set((GRASS_X1+GRASS_X2)/2, RT_Y + 0.05, (GRASS_Z1+GRASS_Z2)/2);
+grassPlane.receiveShadow = true;
+grassGroup.add(grassPlane);
+
+for (let i = 0; i < 50; i++) {
+  const px = GRASS_X1 + Math.random() * (GRASS_X2 - GRASS_X1);
+  const pz = GRASS_Z1 + Math.random() * (GRASS_Z2 - GRASS_Z1);
+  const patch = new THREE.Mesh(
+    new THREE.BoxGeometry(0.5 + Math.random() * 1.4, 0.11, 0.5 + Math.random() * 1.4),
+    matGrassDark
+  );
+  patch.position.set(px, RT_Y + 0.06, pz);
+  patch.receiveShadow = true;
+  grassGroup.add(patch);
+}
+for (let i = 0; i < 60; i++) {
+  const px = GRASS_X1 + 0.5 + Math.random() * (GRASS_X2 - GRASS_X1 - 1);
+  const pz = GRASS_Z1 + 0.5 + Math.random() * (GRASS_Z2 - GRASS_Z1 - 1);
+  const tuft = new THREE.Mesh(
+    new THREE.ConeGeometry(0.10 + Math.random()*0.08, 0.25 + Math.random()*0.25, 5),
+    matGrassTuft
+  );
+  tuft.position.set(px, RT_Y + 0.15, pz);
+  grassGroup.add(tuft);
+}
+house.add(grassGroup);
+
+/* ---------- Inflatable Pool (rotated 90, facing canopy) ---------- */
+const POOL_W = 6, POOL_D = 8.5, POOL_H = 1.6;
+const POOL_CX = -3, POOL_CZ = -7;
+
+const poolGroup = new THREE.Group();
+poolGroup.position.set(POOL_CX, RT_Y + 0.10, POOL_CZ);
+house.add(poolGroup);
+
+const poolBody = new THREE.Mesh(
+  new THREE.BoxGeometry(POOL_W, POOL_H - 0.35, POOL_D),
+  matPoolBody
+);
+poolBody.position.y = (POOL_H - 0.35) / 2;
+poolBody.castShadow = true;
+poolBody.receiveShadow = true;
+poolGroup.add(poolBody);
+
+function poolRim(w, d, y, r) {
+  const g = new THREE.Group();
+  [d/2, -d/2].forEach(z => {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16), matPoolRing);
+    c.rotation.z = Math.PI/2;
+    c.position.set(0, y, z);
+    c.castShadow = true;
+    g.add(c);
+  });
+  [w/2, -w/2].forEach(x => {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d, 16), matPoolRing);
+    c.rotation.x = Math.PI/2;
+    c.position.set(x, y, 0);
+    c.castShadow = true;
+    g.add(c);
+  });
+  return g;
+}
+poolGroup.add(poolRim(POOL_W, POOL_D, POOL_H - 0.30, 0.55));
+
+const poolWater = new THREE.Mesh(
+  new THREE.BoxGeometry(POOL_W - 1.0, 0.15, POOL_D - 1.0),
+  matPoolWater
+);
+poolWater.position.y = POOL_H - 0.6;
+poolGroup.add(poolWater);
+
+/* ---------- Compact Sunbed ---------- */
+function buildSunBed(bx, by, bz, rotY) {
+  const g = new THREE.Group();
+  g.position.set(bx, by, bz);
+  g.rotation.y = rotY || 0;
+
+  const box = (w,h,d,x,y,z,mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+    m.position.set(x,y,z);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+    return m;
+  };
+
+  box(4.5, 0.16, 0.16, 0, 0.95,  0.85, matLoungeFrame);
+  box(4.5, 0.16, 0.16, 0, 0.95, -0.85, matLoungeFrame);
+  [[-1.9, 0.85], [1.9, 0.85], [-1.9, -0.85], [1.9, -0.85]].forEach(([x,z]) => {
+    box(0.16, 0.9, 0.16, x, 0.45, z, matLoungeFrame);
+  });
+  box(2.4, 0.22, 1.65, -0.85, 1.14, 0, matLoungePad);
+
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.22, 1.65), matLoungePad);
+  back.position.set(1.2, 1.7, 0);
+  back.rotation.z = 0.6;
+  back.castShadow = true;
+  g.add(back);
+
+  [0.82, -0.82].forEach(z => {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.12), matLoungeFrame);
+    s.position.set(1.2, 1.55, z);
+    s.rotation.z = 0.6;
+    s.castShadow = true;
+    g.add(s);
+  });
+
+  return g;
+}
+
+/* 6 sunbeds — 3 sa kaliwa (facing right), 3 sa kanan (facing left) */
+house.add(buildSunBed(-10.0, RT_Y + 0.10, -10.5, Math.PI));
+house.add(buildSunBed(-10.0, RT_Y + 0.10, -7.0,  Math.PI));
+house.add(buildSunBed(-10.0, RT_Y + 0.10, -3.5,  Math.PI));
+house.add(buildSunBed(  4.0, RT_Y + 0.10, -10.5, 0));
+house.add(buildSunBed(  4.0, RT_Y + 0.10, -7.0,  0));
+house.add(buildSunBed(  4.0, RT_Y + 0.10, -3.5,  0));
+
+/* ---------- Tilted Glass Canopy (flipped — rain runs to BACK) ---------- */
+const CAN_X1 = -10, CAN_X2 = 8;
+const CAN_Z_BACK  = -19.2;
+const CAN_Z_FRONT = -13.5;
+const CAN_DEPTH = CAN_Z_FRONT - CAN_Z_BACK;
+const CAN_TILT  = 10 * Math.PI / 180;
+/* FRONT HIGH, BACK LOW — water flows away from pool toward extension */
+const CAN_Y_FRONT = 27.0;
+const CAN_Y_BACK  = CAN_Y_FRONT - CAN_DEPTH * Math.tan(CAN_TILT);
+
+const canopyGroup = new THREE.Group();
+house.add(canopyGroup);
+
+const postXs = [CAN_X1 + 0.3, (CAN_X1 + CAN_X2)/2, CAN_X2 - 0.3];
+postXs.forEach(px => {
+  const h = CAN_Y_FRONT - RT_Y;
+  const p = new THREE.Mesh(new THREE.BoxGeometry(0.45, h, 0.45), matCanopyPost);
+  p.position.set(px, RT_Y + h/2, CAN_Z_FRONT);
+  p.castShadow = true; p.receiveShadow = true;
+  canopyGroup.add(p);
+});
+postXs.forEach(px => {
+  const h = CAN_Y_BACK - RT_Y;
+  const p = new THREE.Mesh(new THREE.BoxGeometry(0.45, h, 0.45), matCanopyPost);
+  p.position.set(px, RT_Y + h/2, CAN_Z_BACK);
+  p.castShadow = true; p.receiveShadow = true;
+  canopyGroup.add(p);
+});
+
+const slantDepth = CAN_DEPTH / Math.cos(CAN_TILT);
+const glassPanel = new THREE.Mesh(
+  new THREE.BoxGeometry(CAN_X2 - CAN_X1 - 0.3, 0.14, slantDepth - 0.3),
+  matTintedRoof
+);
+glassPanel.position.set(
+  (CAN_X1 + CAN_X2)/2,
+  (CAN_Y_BACK + CAN_Y_FRONT)/2 + 0.08,
+  (CAN_Z_BACK + CAN_Z_FRONT)/2
+);
+glassPanel.rotation.x = -CAN_TILT;
+glassPanel.castShadow = true;
+canopyGroup.add(glassPanel);
+
+[CAN_X1 + 0.15, CAN_X2 - 0.15].forEach(x => {
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.20, slantDepth), matCanopyPost);
+  rail.position.set(x, (CAN_Y_BACK + CAN_Y_FRONT)/2 + 0.08, (CAN_Z_BACK + CAN_Z_FRONT)/2);
+  rail.rotation.x = -CAN_TILT;
+  rail.castShadow = true;
+  canopyGroup.add(rail);
+});
+[CAN_Z_BACK, CAN_Z_FRONT].forEach((z, i) => {
+  const y = i === 0 ? CAN_Y_BACK : CAN_Y_FRONT;
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(CAN_X2 - CAN_X1, 0.20, 0.22), matCanopyPost);
+  rail.position.set((CAN_X1 + CAN_X2)/2, y + 0.08, z);
+  rail.castShadow = true;
+  canopyGroup.add(rail);
+});
+
+/* ---------- Bench under canopy ---------- */
+function buildBench(bx, by, bz, len) {
+  const g = new THREE.Group();
+  g.position.set(bx, by, bz);
+  const box = (w,h,d,x,y,z,mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+    m.position.set(x,y,z);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+  };
+  [[-len/2 + 0.3, 0.32],[len/2 - 0.3, 0.32],
+   [-len/2 + 0.3,-0.32],[len/2 - 0.3,-0.32]].forEach(([x,z]) => {
+    box(0.15, 1.5, 0.15, x, 0.75, z, matBenchFrame);
+  });
+  box(len, 0.2, 0.9, 0, 1.5, 0, matBenchWood);
+  box(len, 1.2, 0.15, 0, 2.2, -0.38, matBenchWood);
+  return g;
+}
+house.add(buildBench(-2, RT_Y + 0.10, -17.5, 8));
+
+/* ---------- Labels ---------- */
+const poolLbl = makeSectionLabel('INFLATABLE POOL', '#7fd4ff');
+poolLbl.position.set(POOL_CX, 24.5, POOL_CZ);
+poolLbl.scale.set(9, 3.2, 1);
+labelsGroup.add(poolLbl);
+
+const sunbedLbl = makeSectionLabel('POOL BEDS \u00b7 6', '#7fd4ff');
+sunbedLbl.position.set(-10, 22.5, -7);
+sunbedLbl.scale.set(7, 2.5, 1);
+labelsGroup.add(sunbedLbl);
+
+const roofCanopyLbl = makeSectionLabel('GLASS CANOPY \u00b7 10\u00b0 (RAIN \u2192 BACK)', '#9bffb0');
+roofCanopyLbl.position.set(-1, 29.5, -16.5);
+roofCanopyLbl.scale.set(14, 3.5, 1);
+labelsGroup.add(roofCanopyLbl);
+
+const roofBenchLbl = makeSectionLabel('BENCH', '#ffd27f');
+roofBenchLbl.position.set(-2, 23.5, -17.5);
+roofBenchLbl.scale.set(6, 2.5, 1);
+labelsGroup.add(roofBenchLbl);
+
+const grassLbl = makeSectionLabel('FAKE GRASS', '#9bffb0');
+grassLbl.position.set(-3, 22, 0);
+grassLbl.scale.set(7, 2.5, 1);
+labelsGroup.add(grassLbl);
+
+
+
+/* EXTERIOR COLOR SCHEMES — 6 presets. Exterior materials only. */
+const COLOR_SCHEMES = {
+  cream: { label: 'Cream Classic',
+    matExt: 0xEDE4D2, matParapet: 0xDCD2BE, matRoof: 0x5E4436,
+    matFrame: 0xa88450, matAccent: 0x8a6a3a, matCanopy: 0x6a5040,
+    matCol: 0xC9C1B2, matWalk: 0xBDB6A8, matStair: 0xBCA98A },
+  white: { label: 'Modern White',
+    matExt: 0xF2F0EA, matParapet: 0xE5E2DA, matRoof: 0x2A2A2A,
+    matFrame: 0x2A2A2A, matAccent: 0x1A1A1A, matCanopy: 0x2A2A2A,
+    matCol: 0xE0DDD5, matWalk: 0xD5D2CA, matStair: 0xBFB5A8 },
+  sage: { label: 'Sage Breeze',
+    matExt: 0xB5C2A0, matParapet: 0xC5D0B8, matRoof: 0x3E4A38,
+    matFrame: 0x5A4A38, matAccent: 0x3E3226, matCanopy: 0x3E3828,
+    matCol: 0xC8CFBA, matWalk: 0xB0B4A0, matStair: 0xB0A088 },
+  sand: { label: 'Warm Sand',
+    matExt: 0xD4BFA0, matParapet: 0xDFCBA8, matRoof: 0x4A3A2A,
+    matFrame: 0x5A4028, matAccent: 0x3E2E1E, matCanopy: 0x5A4530,
+    matCol: 0xD8C4A8, matWalk: 0xC8B89E, matStair: 0xC0A884 },
+  slate: { label: 'Slate Modern',
+    matExt: 0x8A9098, matParapet: 0xA0A6AE, matRoof: 0x242A30,
+    matFrame: 0x1E2228, matAccent: 0x151820, matCanopy: 0x2E3238,
+    matCol: 0x9AA0A6, matWalk: 0xB0B4B8, matStair: 0xA09080 },
+  terra: { label: 'Terracotta',
+    matExt: 0xC8785A, matParapet: 0xD89880, matRoof: 0x5A3018,
+    matFrame: 0x4A2E18, matAccent: 0x3A2410, matCanopy: 0x4A3020,
+    matCol: 0xD8B8A8, matWalk: 0xC0A090, matStair: 0xC0A088 }
+};
+
+const SCHEME_TARGETS = [
+  ['matExt',     matExt],
+  ['matParapet', matParapet],
+  ['matRoof',    matRoof],
+  ['matFrame',   matFrame],
+  ['matAccent',  matAccent],
+  ['matCanopy',  matCanopy],
+  ['matCol',     matCol],
+  ['matWalk',    matWalk],
+  ['matStair',   matStair]
+];
+
+function applyColorScheme(name) {
+  const s = COLOR_SCHEMES[name];
+  if (!s) return;
+  SCHEME_TARGETS.forEach(([key, mat]) => {
+    if (mat && mat.color) mat.color.setHex(s[key]);
+  });
+  document.querySelectorAll('.colorBtn').forEach(b => {
+    b.classList.toggle('active', b.dataset.scheme === name);
+  });
+}
+
+document.querySelectorAll('.colorBtn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    applyColorScheme(btn.dataset.scheme);
+    btn.blur();
+  });
+});
+
+/* PANEL COLLAPSE + MOBILE AUTO-COLLAPSE */
+(() => {
+  const panelEl     = document.getElementById('panel');
+  const collapseBtn = document.getElementById('collapseBtn');
+  if (!panelEl || !collapseBtn) return;
+
+  function setCollapsed(collapsed) {
+    panelEl.classList.toggle('collapsed', collapsed);
+    collapseBtn.textContent = collapsed ? '☰' : '✕';
+    collapseBtn.title = collapsed ? 'Ipakita ang panel' : 'Itago ang panel';
+  }
+
+  collapseBtn.addEventListener('click', () => {
+    setCollapsed(!panelEl.classList.contains('collapsed'));
+    collapseBtn.blur();
+  });
+
+  setCollapsed(false);
+})();
+
+/* ---------- FULLSCREEN + LANDSCAPE (hiwalay na button) ---------- */
+(() => {
+  const btn = document.getElementById('btnFull');
+  const el = document.documentElement;
+  const canFs = !!(el.requestFullscreen || el.webkitRequestFullscreen);
+  if (!canFs) { btn.classList.add('hidden'); return; }       // hal. iPhone Safari — walang fullscreen API
+  const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const sync = () => { btn.textContent = isFs() ? '\u2715' : '\u26f6'; };
+  btn.addEventListener('click', async () => {
+    try {
+      if (!isFs()) {
+        await (el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen());
+        try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (_) {}
+      } else {
+        try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
+        await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen());
+      }
+    } catch (_) {}
+    btn.blur();
+  });
+  document.addEventListener('fullscreenchange', sync);
+  document.addEventListener('webkitfullscreenchange', sync);
+  sync();
+})();
+
+/* ---------- ICON DOCK: icon lang, status sa kulay ---------- */
+(() => {
+  const ICONS = { btnRoof:'🏠', btnFront:'🧱', btnFloor2:'🏢', btnLabels:'🏷️', btnDoors:'🚪', btnSpin:'🔄', btnDayNight:'☀️',
+                  btnStrip:'💡', btnWiring:'⚡', btnWalk:'🚶', btnWalkthrough:'🚶', btnTour:'▶', btnColor:'🎨' };
+  const colorSec = document.getElementById('colorSection');
+  const btnColor = document.getElementById('btnColor');
+  document.querySelectorAll('.btns button').forEach(b => {
+    b.dataset.icon = ICONS[b.id] || '•';
+    if (b === btnColor) { b.dataset.on = '0'; return; }
+    const sync = () => {
+      const t = b.textContent.trim();
+      b.title = t; b.setAttribute('aria-label', t);
+      if (b.id === 'btnDayNight') { const night = /NIGHT/i.test(t); b.dataset.icon = night ? '🌙' : '☀️'; b.dataset.on = night ? '1' : '0'; }
+      else b.dataset.on = /:\s*ON\s*$/i.test(t) ? '1' : '0';
+    };
+    sync();
+    new MutationObserver(sync).observe(b, { childList: true, characterData: true, subtree: true });
+  });
+  const panel = document.getElementById('panel'), btns = document.querySelector('.btns');
+  const more = document.createElement('div'); more.id = 'moreMenu'; panel.appendChild(more);
+  ['btnDayNight', 'btnStrip', 'btnColor', 'btnRoof', 'btnFront', 'btnFloor2', 'btnLabels', 'btnDoors', 'btnSpin'].forEach(id => more.appendChild(document.getElementById(id)));
+  ['btnWalkthrough', 'btnTour', 'btnWiring'].forEach(id => btns.appendChild(document.getElementById(id)));
+  const btnMore = document.createElement('button');
+  btnMore.id = 'btnMore'; btnMore.dataset.icon = '⋯'; btnMore.dataset.on = '0'; btnMore.title = 'Iba pang tools'; btnMore.setAttribute('aria-label', 'Iba pang tools');
+  btns.appendChild(btnMore);
+  const closeAll = except => {
+    if (except !== more)     { more.classList.remove('open');     btnMore.dataset.on = '0'; }
+    if (except !== colorSec) { colorSec.classList.remove('open'); btnColor.dataset.on = '0'; }
+  };
+  btnMore.addEventListener('click', e => { e.stopPropagation(); closeAll(more); const o = more.classList.toggle('open'); btnMore.dataset.on = o ? '1' : '0'; btnMore.blur(); });
+  btnColor.addEventListener('click', e => { e.stopPropagation(); closeAll(colorSec); const o = colorSec.classList.toggle('open'); btnColor.dataset.on = o ? '1' : '0'; btnColor.blur(); });
+  document.addEventListener('pointerdown', e => { if (!more.contains(e.target) && !colorSec.contains(e.target) && e.target !== btnMore && e.target !== btnColor) closeAll(null); });
+  document.querySelectorAll('.colorBtn').forEach(c => { c.title = c.textContent.trim(); });
+})();
+
+/* ---------------- RESIZE ---------------- */
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ---------------- ANIMATION ---------------- */
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.1);
+
+  if (spinOn && !walkOn) {
+    const r = Math.hypot(camera.position.x, camera.position.z);
+    const a = Math.atan2(camera.position.z, camera.position.x) + dt * 0.25;
+    camera.position.x = Math.cos(a) * r;
+    camera.position.z = Math.sin(a) * r;
+  }
+
+  if (walkOn) updateWalk(dt); else { orbitNudge(dt); controls.update(); }
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
